@@ -14,9 +14,11 @@ import {
 } from '../core/pwaInstall';
 import { simulateRunway } from '../core/runwayEngine';
 import {
+  type BucketItem,
   type CashflowDocument,
   createId,
   createPresetDocument,
+  type CsvRule,
   getActiveScenario,
   type LifeEvent,
   type PresetId,
@@ -35,6 +37,14 @@ import { HeaderBar } from './components/HeaderBar';
 import { KpiStrip } from './components/KpiStrip';
 import { ModalDialog } from './components/ModalDialog';
 import { UndoHistoryManager } from './components/UndoHistory';
+import { CsvImportDialog } from './dialogs/CsvImportDialog';
+import { GuideDialog } from './dialogs/GuideDialog';
+import { InstallAppDialog } from './dialogs/InstallAppDialog';
+import { LifeEventDialog } from './dialogs/LifeEventDialog';
+import { LimitDialog } from './dialogs/LimitDialog';
+import { ProLicenseDialog } from './dialogs/ProLicenseDialog';
+import { ScenarioCompareBar } from './dialogs/ScenarioCompareBar';
+import { VaultBackupDialog } from './dialogs/VaultBackupDialog';
 import { NumbersEditor } from './views/NumbersEditor';
 import { SandboxSliders } from './views/SandboxSliders';
 
@@ -49,7 +59,14 @@ export type ModalId =
   | 'guide'
   | null;
 
-export type LimitReason = 'events' | 'scenarios' | 'horizon' | 'lump-sum' | 'csv' | 'vault' | 'snapshot';
+export type LimitReason =
+  | 'events'
+  | 'scenarios'
+  | 'horizon'
+  | 'lump-sum'
+  | 'csv'
+  | 'vault'
+  | 'snapshot';
 
 export interface AppShellProps {
   initialDocuments: CashflowDocument[];
@@ -86,7 +103,6 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [installReady, setInstallReady] = useState<boolean>(() => !isStandaloneMode());
 
-  // Undo/Redo history manager + version tick to refresh canUndo/canRedo immediately
   const undoRef = useRef<UndoHistoryManager<CashflowDocument>>(
     new UndoHistoryManager<CashflowDocument>()
   );
@@ -95,13 +111,9 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   docRef.current = doc;
   const docsRef = useRef<CashflowDocument[]>(documents);
   docsRef.current = documents;
-
-  // Guard deleting active workspace so autosave never resurrects it
   const suppressNextSaveRef = useRef(false);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-  }, []);
+  const showToast = useCallback((msg: string) => setToastMsg(msg), []);
 
   useEffect(() => {
     if (!toastMsg) return;
@@ -120,7 +132,6 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     });
   }, []);
 
-  // Dual-write persistence on document change (guarded against post-delete resurrection)
   useEffect(() => {
     if (suppressNextSaveRef.current) {
       suppressNextSaveRef.current = false;
@@ -128,9 +139,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     }
     let cancelled = false;
     void saveWorkspaceDocument(doc, docsRef.current).then((nextList) => {
-      if (!cancelled) {
-        setDocuments(nextList);
-      }
+      if (!cancelled) setDocuments(nextList);
     });
     return () => {
       cancelled = true;
@@ -143,8 +152,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
       mode: 'discrete' | 'debounced' | 'batch' = 'debounced'
     ) => {
       const prev = docRef.current;
-      const nextRaw = updater(prev);
-      const next: CashflowDocument = { ...nextRaw, updatedAt: Date.now() };
+      const next: CashflowDocument = { ...updater(prev), updatedAt: Date.now() };
       if (mode === 'discrete') {
         undoRef.current.recordDiscrete(prev, next);
       } else if (mode === 'debounced') {
@@ -170,20 +178,15 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     setHistoryTick((n) => n + 1);
   }, []);
 
-  // Global keyboard shortcuts (blocked when any <dialog open> or editable input is focused)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
       if (isEditableTarget(e.target)) return;
-
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        if (e.shiftKey) {
-          handleRedo();
-        } else {
-          handleUndo();
-        }
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
         return;
       }
       if (e.key === '?' && !mod) {
@@ -196,12 +199,10 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   }, [handleUndo, handleRedo]);
 
   const activeScenario = useMemo(() => getActiveScenario(doc), [doc]);
-
   const sankeyLayout = useMemo(
     () => computeSankeyLayout(doc, activeScenario, 760, 340),
     [doc, activeScenario]
   );
-
   const runwaySim = useMemo(() => {
     const compareOthers = license.isPro
       ? doc.scenarios.filter((s) => s.id !== activeScenario.id).slice(0, 3)
@@ -209,7 +210,6 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     return simulateRunway(doc, activeScenario, compareOthers);
   }, [doc, activeScenario, license.isPro]);
 
-  // Expose deterministic inspection hook for Playwright & debugging
   useEffect(() => {
     const win = window as unknown as Record<string, unknown>;
     win.__CF__ = {
@@ -239,16 +239,9 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     [applyDocChange]
   );
 
-  const handleResetSliders = () => {
-    patchActiveScenario(
-      {
-        incomeDeltaPct: 0,
-        spendDeltaPct: 0,
-        housingDeltaCents: 0,
-        annualInflationPct: 3,
-      },
-      true
-    );
+  const openLimit = (reason: LimitReason) => {
+    setLimitReason(reason);
+    setActiveModal('limit');
   };
 
   const handleLoadPreset = (preset: PresetId) => {
@@ -284,80 +277,81 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     showToast('Workspace deleted');
   };
 
-  const handleSelectCurrency = (currency: CurrencyCode) => {
-    applyDocChange(
-      (prev) => ({
-        ...prev,
-        currency,
-        locale: CURRENCIES[currency].defaultLocale,
+  const handleSaveLifeEvent = (evt: LifeEvent) => {
+    applyDocChange((prev) => ({
+      ...prev,
+      scenarios: prev.scenarios.map((s) => {
+        if (s.id !== prev.activeScenarioId) return s;
+        const exists = s.events.some((e) => e.id === evt.id);
+        return {
+          ...s,
+          events: exists
+            ? s.events.map((e) => (e.id === evt.id ? evt : e))
+            : [...s.events, evt],
+        };
       }),
-      'discrete'
-    );
-  };
-
-  const handleFocusBucket = (bucketId: string) => {
-    setNumbersOpen(true);
-    setMobileTab('numbers');
-    setFocusedItemId(bucketId);
-  };
-
-  const handleFocusIncome = (incomeId: string) => {
-    setNumbersOpen(true);
-    setMobileTab('numbers');
-    setFocusedItemId(incomeId);
-  };
-
-  const handleToggleEvent = (eventId: string) => {
-    applyDocChange(
-      (prev) => ({
-        ...prev,
-        scenarios: prev.scenarios.map((s) =>
-          s.id === prev.activeScenarioId
-            ? {
-                ...s,
-                events: s.events.map((ev) =>
-                  ev.id === eventId ? { ...ev, enabled: !ev.enabled } : ev
-                ),
-              }
-            : s
-        ),
-      }),
-      'discrete'
-    );
+    }), 'discrete');
+    showToast(`Saved event "${evt.label}"`);
   };
 
   const handleDeleteEvent = (eventId: string) => {
-    applyDocChange(
-      (prev) => ({
+    applyDocChange((prev) => ({
+      ...prev,
+      scenarios: prev.scenarios.map((s) =>
+        s.id === prev.activeScenarioId
+          ? { ...s, events: s.events.filter((ev) => ev.id !== eventId) }
+          : s
+      ),
+    }), 'discrete');
+  };
+
+  const handleDuplicateScenario = () => {
+    const copyId = createId('scn');
+    applyDocChange((prev) => {
+      const cur = getActiveScenario(prev);
+      const copy: Scenario = {
+        ...structuredClone(cur),
+        id: copyId,
+        name: `${cur.name} (${prev.scenarios.length + 1})`,
+      };
+      return {
         ...prev,
-        scenarios: prev.scenarios.map((s) =>
-          s.id === prev.activeScenarioId
-            ? { ...s, events: s.events.filter((ev) => ev.id !== eventId) }
-            : s
-        ),
-      }),
-      'discrete'
-    );
+        scenarios: [...prev.scenarios, copy],
+        activeScenarioId: copyId,
+      };
+    }, 'discrete');
+    showToast('Created comparison scenario');
   };
 
-  const handleQuickAddEvent = () => {
-    const newEvt: LifeEvent = {
-      id: createId('evt'),
-      label: 'Car Down Payment',
-      enabled: true,
-      startMonth: 6,
-      durationMonths: 1,
-      monthlyIncomeDeltaCents: 0,
-      monthlySpendDeltaCents: 0,
-      oneTimeDeltaCents: doc.currency === 'JPY' ? -700000 : -600000,
-    };
-    setEditingEvent(newEvt);
-    setActiveModal('event');
+  const handleApplyCsvBuckets = (
+    mode: 'merge' | 'replace',
+    nextBuckets: BucketItem[],
+    estimatedMonthlyIncomeCents: number,
+    rulesToSave?: CsvRule[]
+  ) => {
+    applyDocChange((prev) => {
+      const buckets =
+        mode === 'replace' ? nextBuckets : [...prev.buckets, ...nextBuckets];
+      const incomes =
+        mode === 'replace' && estimatedMonthlyIncomeCents > 0
+          ? [{ id: createId('inc'), label: 'Imported Monthly Income', monthlyCents: estimatedMonthlyIncomeCents }]
+          : prev.incomes;
+      return {
+        ...prev,
+        isSample: false,
+        incomes,
+        buckets,
+        csvRules: rulesToSave ?? prev.csvRules,
+      };
+    }, 'discrete');
+    showToast(`Applied ${nextBuckets.length} buckets from local CSV`);
   };
 
-  const openLimit = (reason: LimitReason) => {
-    setLimitReason(reason);
-    setActiveModal('limit');
+  const handleImportDocument = (imported: CashflowDocument) => {
+    undoRef.current.recordDiscrete(docRef.current, imported);
+    setDoc({ ...imported, updatedAt: Date.now() });
+    setHistoryTick((n) => n + 1);
+    showToast(`Restored "${imported.name}"`);
   };
 
   return (
@@ -383,22 +377,22 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
         onOpenInstall={() => setActiveModal('install')}
         onOpenGuide={() => setActiveModal('guide')}
         onSelectTheme={setTheme}
-        onSelectCurrency={handleSelectCurrency}
+        onSelectCurrency={(c: CurrencyCode) =>
+          applyDocChange(
+            (prev) => ({ ...prev, currency: c, locale: CURRENCIES[c].defaultLocale }),
+            'discrete'
+          )
+        }
         onSelectDoc={handleSelectDoc}
         onDeleteDoc={(id) => void handleDeleteDoc(id)}
         onLoadPreset={handleLoadPreset}
       />
 
-      {/* Calm dismissible sample household top bar */}
       {doc.isSample && !sampleBannerDismissed && (
         <div class="cf-sample-bar" data-testid="sample-banner">
           <span>
             <strong>Sample household:</strong> edit freely, switch preset, or{' '}
-            <button
-              type="button"
-              class="cf-link-btn"
-              onClick={() => handleLoadPreset('blank')}
-            >
+            <button type="button" class="cf-link-btn" onClick={() => handleLoadPreset('blank')}>
               Start Blank
             </button>
             .
@@ -437,37 +431,48 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
           emergencyTargetMonths={doc.emergencyTargetMonths}
         />
 
-        {/* Mobile 3-tab switcher (Flow | Runway | Numbers) */}
+        <ScenarioCompareBar
+          scenarios={doc.scenarios}
+          activeScenarioId={doc.activeScenarioId}
+          isPro={license.isPro}
+          onSelectScenario={(id) =>
+            applyDocChange((prev) => ({ ...prev, activeScenarioId: id }), 'discrete')
+          }
+          onDuplicateScenario={handleDuplicateScenario}
+          onRenameScenario={(id, name) =>
+            applyDocChange(
+              (prev) => ({
+                ...prev,
+                scenarios: prev.scenarios.map((s) => (s.id === id ? { ...s, name } : s)),
+              }),
+              'discrete'
+            )
+          }
+          onDeleteScenario={(id) =>
+            applyDocChange((prev) => {
+              const rest = prev.scenarios.filter((s) => s.id !== id);
+              if (rest.length === 0) return prev;
+              return { ...prev, scenarios: rest, activeScenarioId: rest[0]!.id };
+            }, 'discrete')
+          }
+          onOpenLimit={() => openLimit('scenarios')}
+        />
+
         <nav class="cf-mobile-tabs" aria-label="Workspace views">
-          <button
-            type="button"
-            class={`cf-tab-btn${mobileTab === 'flow' ? ' cf-tab-btn--active' : ''}`}
-            data-testid="mobile-tab-flow"
-            onClick={() => setMobileTab('flow')}
-          >
-            Flow
-          </button>
-          <button
-            type="button"
-            class={`cf-tab-btn${mobileTab === 'runway' ? ' cf-tab-btn--active' : ''}`}
-            data-testid="mobile-tab-runway"
-            onClick={() => setMobileTab('runway')}
-          >
-            Runway
-          </button>
-          <button
-            type="button"
-            class={`cf-tab-btn${mobileTab === 'numbers' ? ' cf-tab-btn--active' : ''}`}
-            data-testid="mobile-tab-numbers"
-            onClick={() => setMobileTab('numbers')}
-          >
-            Numbers
-          </button>
+          {(['flow', 'runway', 'numbers'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              class={`cf-tab-btn${mobileTab === tab ? ' cf-tab-btn--active' : ''}`}
+              data-testid={`mobile-tab-${tab}`}
+              onClick={() => setMobileTab(tab)}
+            >
+              {tab === 'flow' ? 'Flow' : tab === 'runway' ? 'Runway' : 'Numbers'}
+            </button>
+          ))}
         </nav>
 
-        {/* Main 2-pane workspace */}
         <div class={`cf-workspace${numbersOpen ? ' cf-workspace--with-drawer' : ''}`}>
-          {/* Primary Charts Stage */}
           <div class="cf-stage">
             <div class="cf-stage__toolbar cf-desktop-only">
               <div class="cf-seg-group" role="group" aria-label="Chart layout">
@@ -498,7 +503,6 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
               </span>
             </div>
 
-            {/* Sankey Cashflow Card */}
             <section
               class={`cf-card cf-chart-card${stageFocus === 'runway' ? ' cf-desktop-hidden' : ''}${mobileTab !== 'flow' ? ' cf-mobile-hidden' : ''}`}
               aria-label="Monthly Cashflow Sankey"
@@ -506,9 +510,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
               <div class="cf-card__header">
                 <div>
                   <h2 class="cf-card__title">Monthly Cashflow Flow</h2>
-                  <p class="cf-card__sub">
-                    Inflow to core buckets ({activeScenario.name})
-                  </p>
+                  <p class="cf-card__sub">Inflow to core buckets ({activeScenario.name})</p>
                 </div>
                 <button
                   type="button"
@@ -525,12 +527,19 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
                 layout={sankeyLayout}
                 currency={doc.currency}
                 locale={doc.locale}
-                onSelectBucket={handleFocusBucket}
-                onSelectIncome={handleFocusIncome}
+                onSelectBucket={(id) => {
+                  setNumbersOpen(true);
+                  setMobileTab('numbers');
+                  setFocusedItemId(id);
+                }}
+                onSelectIncome={(id) => {
+                  setNumbersOpen(true);
+                  setMobileTab('numbers');
+                  setFocusedItemId(id);
+                }}
               />
             </section>
 
-            {/* Runway Card */}
             <section
               class={`cf-card cf-chart-card${stageFocus === 'flow' ? ' cf-desktop-hidden' : ''}${mobileTab !== 'runway' ? ' cf-mobile-hidden' : ''}`}
               aria-label="Multi-Year Cash Runway"
@@ -552,7 +561,6 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
             </section>
           </div>
 
-          {/* Right Dock: Sliders & Life Events */}
           <aside class={`cf-dock${mobileTab === 'numbers' ? ' cf-mobile-hidden' : ''}`}>
             <SandboxSliders
               scenario={activeScenario}
@@ -565,19 +573,43 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
                 setHistoryTick((n) => n + 1);
               }}
               onPatchScenario={patchActiveScenario}
-              onResetSliders={handleResetSliders}
-              onAddEvent={handleQuickAddEvent}
+              onResetSliders={() =>
+                patchActiveScenario(
+                  { incomeDeltaPct: 0, spendDeltaPct: 0, housingDeltaCents: 0, annualInflationPct: 3 },
+                  true
+                )
+              }
+              onAddEvent={() => {
+                setEditingEvent(null);
+                setActiveModal('event');
+              }}
               onEditEvent={(ev) => {
                 setEditingEvent(ev);
                 setActiveModal('event');
               }}
-              onToggleEvent={handleToggleEvent}
+              onToggleEvent={(eventId) =>
+                applyDocChange(
+                  (prev) => ({
+                    ...prev,
+                    scenarios: prev.scenarios.map((s) =>
+                      s.id === prev.activeScenarioId
+                        ? {
+                            ...s,
+                            events: s.events.map((ev) =>
+                              ev.id === eventId ? { ...ev, enabled: !ev.enabled } : ev
+                            ),
+                          }
+                        : s
+                    ),
+                  }),
+                  'discrete'
+                )
+              }
               onDeleteEvent={handleDeleteEvent}
               onOpenLimit={openLimit}
             />
           </aside>
 
-          {/* Collapsible Numbers Drawer (Desktop side panel / Mobile tab) */}
           <aside
             class={`cf-drawer${numbersOpen ? ' cf-drawer--open' : ''}${mobileTab !== 'numbers' ? ' cf-mobile-hidden' : ''}`}
             aria-label="Numbers editor"
@@ -596,26 +628,68 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
         </div>
       </main>
 
-      {/* Temporary M2 modal stubs replaced with full Pro dialogs in Milestone 3 & 4 */}
-      <ModalDialog
-        open={activeModal !== null}
-        title={
-          activeModal === 'limit'
-            ? 'Free Plan Limit Reached'
-            : activeModal === 'event'
-              ? editingEvent
-                ? 'Edit Life Event'
-                : 'Add Life Event'
-              : 'Coming in Milestone 3'
-        }
+      <LifeEventDialog
+        open={activeModal === 'event'}
+        initialEvent={editingEvent}
+        horizonMonths={activeScenario.horizonMonths}
+        currency={doc.currency}
+        onSave={handleSaveLifeEvent}
+        onDelete={handleDeleteEvent}
         onClose={() => setActiveModal(null)}
-        testId="active-modal"
+      />
+
+      <CsvImportDialog
+        open={activeModal === 'csv'}
+        currency={doc.currency}
+        locale={doc.locale}
+        isPro={license.isPro}
+        savedRules={doc.csvRules}
+        onApplyBuckets={handleApplyCsvBuckets}
+        onOpenLimit={() => openLimit('csv')}
+        onClose={() => setActiveModal(null)}
+      />
+
+      <VaultBackupDialog
+        open={activeModal === 'vault'}
+        doc={doc}
+        isPro={license.isPro}
+        onImportDocument={handleImportDocument}
+        onOpenLimit={() => openLimit('vault')}
+        onClose={() => setActiveModal(null)}
+      />
+
+      <ProLicenseDialog
+        open={activeModal === 'pro'}
+        license={license}
+        onLicenseChange={setLicense}
+        onClose={() => setActiveModal(null)}
+      />
+
+      <LimitDialog
+        open={activeModal === 'limit'}
+        reason={limitReason}
+        onUnlockPro={() => setActiveModal('pro')}
+        onClose={() => setActiveModal(null)}
+      />
+
+      <InstallAppDialog
+        open={activeModal === 'install'}
+        onClose={() => setActiveModal(null)}
+      />
+
+      <GuideDialog
+        open={activeModal === 'guide'}
+        onClose={() => setActiveModal(null)}
+      />
+
+      {/* Export dialog wired cleanly in Milestone 4 */}
+      <ModalDialog
+        open={activeModal === 'export'}
+        title="Export Charts & HTML Snapshot"
+        onClose={() => setActiveModal(null)}
+        testId="export-dialog"
       >
-        <p class="cf-muted-note">
-          {activeModal === 'limit'
-            ? `This action (${limitReason}) unlocks with a one-time $29 Pro license.`
-            : 'Full dialog workflow wired in Milestone 3.'}
-        </p>
+        <p class="cf-muted-note">Signature PNG, SVG, and Single-File HTML exports arriving in Milestone 4.</p>
       </ModalDialog>
 
       {toastMsg && (
