@@ -1,0 +1,22 @@
+{
+  "name": "cashflow-sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "100% offline personal cashflow visualizer and what-if runway planner by Slate & Pulse.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Slate-and-Pulse/cashflow-sandbox.git"
+  },
+  "author": "Slate & Pulse",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "echo 'Scaffold Preact + esbuild dev server in v0.1'",
+    "build": "echo 'Scaffold esbuild production build in v0.1'",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test"
+  }
+}
