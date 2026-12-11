@@ -1,0 +1,27 @@
+/* Cashflow Sandbox base stylesheet - expanded in Milestone 2 */
+:root {
+  color-scheme: dark;
+  --cf-bg: #0f172a;
+  --cf-surface: #1e293b;
+  --cf-ink: #f8fafc;
+  --cf-ink-muted: #cbd5e1;
+  --cf-accent: #fb923c;
+  --cf-border: #334155;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--cf-bg);
+  color: var(--cf-ink);
+}
+
+.static-fallback {
+  max-width: 720px;
+  margin: 48px auto;
+  padding: 24px;
+}

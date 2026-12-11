@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "100% offline personal cashflow visualizer and what-if runway planner by Slate & Pulse.",
+  "homepage": "https://cashflowsandbox.app",
   "repository": {
     "type": "git",
     "url": "https://github.com/Slate-and-Pulse/cashflow-sandbox.git"
@@ -14,9 +15,26 @@
     "node": ">=22.0.0"
   },
   "scripts": {
-    "dev": "echo 'Scaffold Preact + esbuild dev server in v0.1'",
-    "build": "echo 'Scaffold esbuild production build in v0.1'",
+    "dev": "node scripts/dev-server.mjs",
+    "build": "node esbuild.config.mjs",
+    "build:web": "node esbuild.config.mjs --web-only",
+    "watch": "node esbuild.config.mjs --watch",
+    "icons": "node scripts/generate-icons.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test"
+    "test:unit": "node --test dist/test/unit/*.test.js",
+    "test:e2e": "node --test test/e2e/*.e2e.mjs",
+    "test": "npm run build && npm run typecheck && npm run test:unit",
+    "test:all": "npm test && npm run qa:static && npm run test:e2e",
+    "qa:static": "node scripts/qa-static.mjs",
+    "qa:visual": "node scripts/qa-visual.mjs"
+  },
+  "dependencies": {
+    "preact": "^10.25.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.24.2",
+    "playwright": "^1.51.1",
+    "typescript": "^5.7.3"
   }
 }

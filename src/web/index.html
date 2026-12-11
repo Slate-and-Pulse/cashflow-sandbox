@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-theme="midnight-slate">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cashflow Sandbox - 100% Offline Personal Cashflow & Runway Planner</title>
+    <meta
+      name="description"
+      content="Visualize monthly cashflow with an interactive Sankey diagram and model multi-year what-if runway scenarios 100% offline. Zero bank logins, zero cloud accounts, zero AI touching your numbers."
+    />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="canonical" href="https://cashflowsandbox.app/" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest?v=__APP_VERSION__" />
+    <link rel="stylesheet" href="./app.css?v=__APP_VERSION__" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Cashflow Sandbox",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Web, Windows, macOS, Linux, iOS, Android",
+        "url": "https://cashflowsandbox.app",
+        "softwareVersion": "__APP_VERSION__",
+        "description": "100% offline personal cashflow Sankey visualizer and interactive what-if runway planner by Slate & Pulse. Zero bank logins, zero cloud storage, and optional single-file HTML snapshots.",
+        "offers": [
+          {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD",
+            "name": "Free"
+          },
+          {
+            "@type": "Offer",
+            "price": "29",
+            "priceCurrency": "USD",
+            "name": "Pro One-Time License"
+          }
+        ],
+        "publisher": {
+          "@type": "Organization",
+          "name": "Slate & Pulse",
+          "url": "https://cashflowsandbox.app"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <main class="static-fallback">
+        <h1>Cashflow Sandbox</h1>
+        <p>
+          A 100% offline personal cashflow visualizer and interactive "what-if" runway planner by
+          <strong>Slate &amp; Pulse</strong>. Map monthly income to essentials, debt payoff, savings,
+          and discretionary spending with a live SVG Sankey diagram and multi-year runway simulator.
+        </p>
+        <p>
+          <strong>Strict Financial Privacy:</strong> Zero bank logins, zero cloud accounts, zero
+          telemetry, and zero AI reading your numbers. All budgets, CSV imports, and optional
+          AES-256-GCM encrypted backups stay strictly on your device.
+        </p>
+        <p>
+          <a href="./privacy.html">Read the offline privacy guarantee</a>
+        </p>
+      </main>
+    </div>
+    <script src="./web.js?v=__APP_VERSION__" defer></script>
+  </body>
+</html>

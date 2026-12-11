@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy Guarantee - Cashflow Sandbox</title>
+    <meta
+      name="description"
+      content="Cashflow Sandbox runs 100% offline in your browser. Zero bank logins, zero cloud storage, zero analytics, and zero AI reading your finances."
+    />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+    <style>
+      :root {
+        color-scheme: dark light;
+        --bg: #0f172a;
+        --card: #1e293b;
+        --ink: #f8fafc;
+        --muted: #cbd5e1;
+        --accent: #fb923c;
+        --ok: #10b981;
+        --border: #334155;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f8fafc;
+          --card: #ffffff;
+          --ink: #0f172a;
+          --muted: #475569;
+          --accent: #ea580c;
+          --ok: #059669;
+          --border: #e2e8f0;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+        padding: 32px 16px;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 32px;
+      }
+      h1 { margin-top: 0; font-size: 1.75rem; line-height: 1.25; }
+      h2 { font-size: 1.15rem; margin-top: 24px; }
+      p, li { color: var(--muted); }
+      strong { color: var(--ink); }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        background: rgba(16, 185, 129, 0.16);
+        color: var(--ok);
+        margin-bottom: 12px;
+      }
+      a { color: var(--accent); font-weight: 600; }
+      code {
+        background: rgba(148, 163, 184, 0.16);
+        padding: 2px 6px;
+        border-radius: 4px;
+        color: var(--ink);
+      }
+      .back { margin-top: 28px; display: inline-block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="badge">Verifiable Offline Isolation</div>
+      <h1>Cashflow Sandbox Privacy Guarantee</h1>
+      <p>
+        <strong>Cashflow Sandbox</strong> (by <strong>Slate &amp; Pulse</strong>) is designed so
+        that your personal financial numbers never leave your device.
+      </p>
+
+      <h2>1. Zero Bank Logins &amp; Zero Cloud Storage</h2>
+      <ul>
+        <li>We do not integrate Plaid, Yodlee, Open Banking aggregators, or any account-linking SDK.</li>
+        <li>We do not run a backend database for user budgets, CSV files, or runway scenarios.</li>
+        <li>Your data is stored exclusively inside your browser's local storage (<code>IndexedDB</code> and <code>localStorage</code>).</li>
+      </ul>
+
+      <h2>2. Zero Analytics, Telemetry, or Cloud AI</h2>
+      <ul>
+        <li>Zero tracking scripts, zero analytics pixels, zero error-reporting beacons, and zero third-party CDNs or web fonts.</li>
+        <li>No AI model ever sees your income, bills, savings, or imported CSV statements.</li>
+        <li>You can verify this yourself at any time by opening browser DevTools (Network tab) or switching your device to Airplane Mode.</li>
+      </ul>
+
+      <h2>3. The Only Optional Network Request</h2>
+      <p>
+        If you purchase a one-time Pro license and click <strong>Validate License</strong>, your
+        browser sends a single HTTPS request to Polar (<code>https://api.polar.sh/v1/customer-portal/license-keys/validate</code>)
+        containing only your license key and Slate &amp; Pulse organization ID. No financial data,
+        categories, or balances are ever transmitted. Offline signed <code>CFS1.</code> keys verify
+        locally with zero network calls.
+      </p>
+
+      <h2>4. Local Encrypted Backups &amp; Redacted Exports</h2>
+      <ul>
+        <li>
+          Optional <code>.cashflow.enc</code> vault backups encrypt your budget in-browser using
+          native Web Crypto (<code>PBKDF2-SHA256</code> + <code>AES-256-GCM</code>). Your passphrase
+          is never saved anywhere.
+        </li>
+        <li>
+          Single-File Interactive HTML Snapshots embed a strict
+          <code>Content-Security-Policy: default-src 'none'</code> header and include a
+          <strong>Percentages-Only</strong> mode that strips raw currency amounts before export.
+        </li>
+      </ul>
+
+      <a class="back" href="./">&larr; Back to Cashflow Sandbox</a>
+    </main>
+  </body>
+</html>
