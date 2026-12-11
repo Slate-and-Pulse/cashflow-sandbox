@@ -374,16 +374,20 @@ export function computeSankeyLayout(
   const leftSumCents = leftRaw.reduce((acc, n) => acc + n.valueCents, 0);
   const rightSumCents = rightRaw.reduce((acc, n) => acc + n.valueCents, 0);
 
+  // Dynamically expand SVG height when many buckets exist so 2-line labels never collide
+  const maxColCount = Math.max(leftRaw.length, rightRaw.length);
+  const effectiveHeight = Math.max(height, maxColCount * 36 + 64);
+
   const nodeW = 14;
-  const padTop = 26;
-  const padBot = 24;
+  const padTop = 30;
+  const padBot = 26;
   const leftMargin = 168;
-  const rightMargin = 186;
+  const rightMargin = 192;
   const xLeft = leftMargin;
   const xRight = Math.max(xLeft + 220, width - rightMargin - nodeW);
   const xMid = Math.round((xLeft + xRight) / 2);
 
-  const usableH = Math.max(120, height - padTop - padBot);
+  const usableH = Math.max(120, effectiveHeight - padTop - padBot);
 
   function layoutColumn(
     items: RawItem[],
@@ -391,12 +395,12 @@ export function computeSankeyLayout(
     x: number
   ): SankeyNode[] {
     if (items.length === 0) return [];
-    const gap = items.length > 7 ? 7 : 11;
+    const gap = items.length > 7 ? 12 : 14;
     const totalGap = gap * Math.max(0, items.length - 1);
     const availH = Math.max(40, usableH - totalGap);
-    const minNodeH = 8;
+    const minNodeH = 16;
 
-    // Proportional heights with a small floor so tiny streams remain visible & hoverable
+    // Proportional heights with a comfortable floor so every 2-line label sits cleanly beside its node
     const rawHeights = items.map((it) => Math.max(minNodeH, (it.valueCents / totalFlowCents) * availH));
     const sumRawH = rawHeights.reduce((a, b) => a + b, 0);
     const scale = sumRawH > availH ? availH / sumRawH : 1;
@@ -505,7 +509,7 @@ export function computeSankeyLayout(
 
   return {
     width,
-    height,
+    height: effectiveHeight,
     totalFlowCents,
     leftSumCents,
     rightSumCents,
