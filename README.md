@@ -6,33 +6,51 @@ Crafted by **Slate & Pulse** - offline-first visual tools built for real clarity
 
 ## Why Cashflow Sandbox?
 
-- **Offline means isolated:** Nothing connects to Plaid, nothing leaves your browser, and no third-party AI ever touches your salary, rent, or savings. Your money stays inside a verifiable offline sandbox.
-- **Instant visual clarity (Sankey Cashflow):** Watch monthly income flow cleanly into essentials, debt payoff, savings, and guilt-free spending in real time - no dense accounting ledgers or setup marathon.
-- **Interactive 5-year "What-If" Runway:** Drag live sliders to test real life choices (*"What if I take a 4-month sabbatical?"*, *"What if rent jumps 10%?"*, *"What if I pay off this loan 8 months early?"*) and see your projected runway curve respond at 60fps.
-- **Optional local CSV import:** Drag-and-drop bank/card CSV exports parsed 100% client-side in your browser to seed your monthly buckets in minutes, or start from scratch with 10 ballpark numbers in 2 minutes.
-- **Single-File Interactive HTML Snapshot (Pro):** Export a self-contained offline `.html` money brief to review with a partner or family member on the couch - interactive sliders included, zero login required.
+- **Offline means isolated:** Nothing connects to Plaid, nothing leaves your browser, and no third-party AI ever touches your salary, rent, or savings. Open DevTools Network tab or switch to Airplane Mode to verify zero outbound requests.
+- **Instant visual clarity (Sankey Cashflow):** Watch monthly income flow cleanly into essentials, living, debt payoff, savings, guilt-free fun, and monthly surplus or deficit in real time with exact integer-cents conservation.
+- **Interactive multi-year "What-If" Runway:** Drag live sliders (`Income %`, `Spending %`, `Housing delta`, `Inflation %`, `Horizon`) and drop Life Events (*"4-Month Sabbatical"*, *"Car Down Payment"*, *"Loan Paid Off"*) to watch your projected liquid cash curve respond at 60fps.
+- **100% local bank/card CSV import:** Drag-and-drop RFC-4180 bank/card CSV statements (US/EU formats, comma/semicolon/tab delimiters, single Amount or split Debit/Credit) parsed strictly client-side with editable keyword categorization rules.
+- **Encrypted local vaults (Pro):** Export password-protected `.cashflow.enc` files encrypted in-browser using native Web Crypto (`PBKDF2-SHA256` 600,000 iterations + `AES-256-GCM`).
+- **Single-File Interactive HTML Money Snapshot (Pro):** Export a self-contained offline `.html` file (`Content-Security-Policy: default-src 'none'`) with live Sankey, Runway, and sliders, plus a **Percentages-Only** privacy mode that strips all raw dollar amounts before serialization.
+
+## Quick Start (Local Development)
+
+Requires Node 22+ (`mise exec -- ...`).
+
+```bash
+npm install
+npm run build
+npm run dev
+# Opens local static server at http://127.0.0.1:4173
+```
+
+### Verification & QA Commands
+
+```bash
+npm run build:web   # Production web bundle (strips sourcemaps)
+npm run typecheck   # Strict TypeScript check (tsc --noEmit)
+npm run qa:static   # Layer-1 policy checks (tokens, CSP/sinks, bundle ceilings, zero em dashes)
+npm run test:unit   # Layer-2 deterministic unit tests (node:test)
+npm run test:e2e    # Layer-3 Playwright E2E + zero-network & offline SW proof
+npm run qa:visual   # Layer-4 Playwright screenshot capture across 3 themes & 4 viewports
+```
 
 ## Free vs. Pro
 
 | Tier | Includes |
 | :--- | :--- |
-| **Free** | Monthly visual Sankey cashflow diagram, 1 active "What-If" runway scenario (up to 3 years), quick ballpark bucket editor, instant PNG/SVG chart export |
-| **Pro ($29 one-time via Polar)** | Unlimited side-by-side "What-If" life scenarios (5-10 year runway horizon), 100% local CSV/OFX parser & custom auto-categorization rules, recurring bill & irregular annual-expense smoothing, password-encrypted `.cashflow` vault export (AES-GCM), and **Single-File Interactive HTML Money Snapshots** |
+| **Free** | Live SVG Sankey Cashflow diagram, 3 themes (`Midnight Slate`, `Paper Light`, `High Contrast`), 8 currencies (`USD`, `EUR`, `GBP`, `PLN`, `CAD`, `AUD`, `CHF`, `JPY`), 1 active What-If scenario (up to 3 years), up to 2 Life Events, local CSV preview & apply (first 25 rows), plain `.cashflow` JSON backup/restore, PNG/SVG chart export, watermarked HTML Snapshot preview |
+| **Pro ($29 one-time via Polar)** | Unlimited side-by-side What-If scenarios (up to 10-year horizon), unlimited Life Events, lump-sum annual/quarterly bill hit simulation, unlimited local CSV rows + saved keyword rules, AES-256-GCM password-encrypted `.cashflow.enc` vaults, clean unlimited Single-File Interactive HTML Snapshots (Normal & Percentages-Only redacted mode) |
 
 ## Repository Structure
 
-- `docs/PRODUCT_BRIEF.md` - Positioning, Free/Pro split, Single-File HTML snapshot spec, and launch channels
-- `docs/ARCHITECTURE_AND_STRATEGY.md` - Zero-server PWA architecture, integer-cents deterministic `.cashflow` schema, Web Crypto vault encryption, Sankey/runway engine, and roadmap
-- `AGENTS.md` - Engineering invariants, strict privacy/no-network guarantees, zero-bloat stack policy, and testing rules
-- `STATE.md` - Canonical project state and active priorities
-
-## Tech Stack (Zero-Bloat Offline PWA)
-
-- TypeScript + Preact + `esbuild` + modern vanilla CSS
-- Pure deterministic integer-cents math engine (zero floating-point drift)
-- Custom lightweight SVG Sankey & interactive Runway timeline renderer
-- Local `IndexedDB` persistence + Web Crypto API (`AES-256-GCM` + `PBKDF2`) encrypted local vault files
-- Polar license key validation (`Slate & Pulse` storefront) + cached offline activation
+- `src/core/` - Pure integer-cents math, schema, runway simulation, CSV parser, Web Crypto vault, dual-write storage, themes, Polar + offline Ed25519 licensing, PWA install capture
+- `src/charts/` - Lightweight custom SVG `SankeyChart` and `RunwayChart`
+- `src/export/` - True data-stripping redaction, standalone SVG/PNG chart export, Single-File HTML Snapshot builder
+- `src/snapshot/` - Dedicated minified `snapshot.js` Preact viewer bundle for offline `.html` snapshots
+- `src/ui/` - Modular Preact views, shared `<dialog>` primitive, sliders, numbers editor, and Pro workflow dialogs
+- `test/unit/` & `test/e2e/` - Deterministic unit tests and Playwright E2E + zero-network verification suites
+- `docs/` - Product brief, architecture & strategy, and milestone audit reports
 
 ## License
 
