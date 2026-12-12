@@ -6,7 +6,7 @@
     <title>Privacy Guarantee - Cashflow Sandbox</title>
     <meta
       name="description"
-      content="Cashflow Sandbox runs 100% offline on your device. Zero bank logins, zero cloud storage, zero analytics, and zero AI reading your finances."
+      content="Cashflow Sandbox runs 100% offline on your device. Zero bank logins, zero cloud storage, zero in-app analytics, and zero AI reading your finances."
     />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <style>
@@ -87,6 +87,21 @@
         flex-wrap: wrap;
       }
     </style>
+    <script>
+      (function () {
+        if (location.hostname !== 'cashflowsandbox.com') return;
+        var id = 'G-Y07JXH5WFW';
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        window.gtag = gtag;
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+        document.head.appendChild(s);
+        gtag('js', new Date());
+        gtag('config', id);
+      })();
+    </script>
   </head>
   <body>
     <main>
@@ -104,11 +119,12 @@
         <li>Everything you enter stays saved only on your own device.</li>
       </ul>
 
-      <h2>2. Zero Analytics, Tracking, or Cloud AI</h2>
+      <h2>2. Zero In-App Analytics, Tracking, or Cloud AI</h2>
       <ul>
-        <li>No analytics scripts, no tracking pixels, no error-reporting beacons, and no third-party fonts.</li>
+        <li><strong>Offline Workspace (<code>/app/</code>) &amp; Exported Snapshots:</strong> Zero analytics scripts, zero tracking pixels, zero error-reporting beacons, and zero third-party fonts.</li>
         <li>No AI model ever sees your income, spending buckets, savings, or imported statements.</li>
         <li>You can switch your device to Airplane Mode and keep planning without interruption.</li>
+        <li><strong>Public Website Pages (<code>/</code> &amp; <code>/privacy.html</code>):</strong> Our public informational pages use Google Analytics 4 solely to measure aggregate website traffic (page views, referrers, and outbound clicks). Google Signals and advertising pixels are disabled, and Google Analytics never loads inside <code>/app/</code> or has any access to your financial numbers.</li>
       </ul>
 
       <h2>3. The Only Optional Network Request</h2>
