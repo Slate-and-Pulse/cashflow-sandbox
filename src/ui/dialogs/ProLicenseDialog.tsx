@@ -181,6 +181,14 @@ export function ProLicenseDialog({
       )}
 
       {status && <p class="cf-status-ok">{status}</p>}
+
+      <p class="cf-micro-note">
+        Need help with your license? Email{' '}
+        <a href="mailto:contact@cashflowsandbox.com" class="cf-link-btn">
+          contact@cashflowsandbox.com
+        </a>
+        .
+      </p>
     </ModalDialog>
   );
 }

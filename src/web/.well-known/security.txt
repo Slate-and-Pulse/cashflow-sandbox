@@ -1,3 +1,4 @@
+Contact: mailto:contact@cashflowsandbox.com
 Contact: https://github.com/Slate-and-Pulse/cashflow-sandbox/security/advisories/new
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: en

@@ -43,6 +43,11 @@ export function GuideDialog({ open, assetPrefix = '../', onClose }: GuideDialogP
         </ol>
         <p class="cf-micro-note">
           Read the full guarantee at <a href={`${assetPrefix}privacy.html`} class="cf-link-btn">privacy.html</a>.
+          Questions or feedback? Email{' '}
+          <a href="mailto:contact@cashflowsandbox.com" class="cf-link-btn">
+            contact@cashflowsandbox.com
+          </a>
+          .
         </p>
       </section>
     </ModalDialog>

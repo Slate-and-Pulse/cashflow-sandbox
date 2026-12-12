@@ -5,6 +5,7 @@
 - Overview: https://cashflowsandbox.com/
 - Workspace: https://cashflowsandbox.com/app/
 - Privacy: https://cashflowsandbox.com/privacy.html
+- Contact: contact@cashflowsandbox.com
 - File Schema: https://cashflowsandbox.com/schema-v1.json
 
 ## Core Capabilities
