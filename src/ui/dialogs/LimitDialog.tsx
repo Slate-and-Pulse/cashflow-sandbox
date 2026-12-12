@@ -70,7 +70,7 @@ export function LimitDialog({ open, reason, onUnlockPro, onClose }: LimitDialogP
               onUnlockPro();
             }}
           >
-            See Pro ($29 Once)
+            See Pro ($19 Once)
           </button>
         </>
       }

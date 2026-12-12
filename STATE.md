@@ -1,20 +1,20 @@
 # STATE - Cashflow Sandbox
 
-- **Status:** v0.2.0 Human Usability & Option A Storefront Complete (all 4 QA gates passing locally)
+- **Status:** v0.2.0 Live at `https://cashflowsandbox.com` with Polar Pro (`$19` one-time) wired
 - **Last Updated:** 2026-12-12
 - **Category:** 100% Offline Personal Cashflow Visualizer & "What-If" Runway Planner (Web PWA)
 - **Umbrella Brand:** Slate & Pulse (`Slate-and-Pulse/cashflow-sandbox`)
-- **Domain:** `https://cashflowsandbox.com` (`src/web/CNAME` wired)
+- **Domain:** `https://cashflowsandbox.com` (live with HTTPS enforced & auto-deploy on `main`)
 - **Storefront Shape:** Option A static landing page at `/` + workspace at `/app/` (`start_url: "./app/"`)
-- **Pricing Model:** Free forever + Optional One-Time Pro License (`$29` USD, `CFS-` prefix)
-- **Current Milestone:** v0.2.0 pushed to GitHub (`cashflowsandbox.com` wired) - next: DNS + GitHub Pages activation & Polar checkout URL swap
+- **Pricing Model:** Free forever + Optional One-Time Pro License (`$19` USD, `CFS-` prefix)
+- **Current Milestone:** v0.2.0 live with Polar Pro checkout wired - ready for `$0` smoke test
 
 ## Now (Max 2)
-- [ ] Point `cashflowsandbox.com` DNS to GitHub Pages, enable GitHub Actions Pages source, and run `Deploy GitHub Pages` workflow
-- [ ] Create the Polar.sh `$29` one-time Pro product (`CFS` prefix), wire checkout URL into `src/core/license.ts`, and verify with `npm run test:polar`
+- [ ] Run one-time `$0` discount smoke test via live `https://cashflowsandbox.com/app/` checkout and verify `CFS_TEST_KEY="CFS-..." npm run test:polar`
+- [ ] Optional: generate Ed25519 keypair (`node scripts/mint-license.mjs --keygen`) if offering zero-network `CFS1.` offline keys
 
 ## Next Human Action
-- Configure DNS for `cashflowsandbox.com` -> GitHub Pages, enable Pages in repo Settings, and create the Polar checkout link.
+- Complete a `$0` test checkout on `https://cashflowsandbox.com/app/` using a single-use 100%-off Polar discount code, archive the code, and run `CFS_TEST_KEY="CFS-..." npm run test:polar`.
 
 ## Explicitly Parked
 - Bank-link aggregators (Plaid / Open Banking) - permanently excluded by design; zero-bank-login isolation is the core trust moat.

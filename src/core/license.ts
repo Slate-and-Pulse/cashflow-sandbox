@@ -3,7 +3,8 @@ import { toExactBuffer } from './vaultCrypto';
 export const POLAR_ORGANIZATION_ID = '9c59b4d6-f22f-4a84-ab7b-11d1d6a61d16';
 export const POLAR_VALIDATE_URL =
   'https://api.polar.sh/v1/customer-portal/license-keys/validate';
-export const POLAR_CHECKOUT_URL = 'https://cashflowsandbox.com/#pricing';
+export const POLAR_CHECKOUT_URL =
+  'https://buy.polar.sh/polar_cl_9PneFQFv0HHFzBknuPG8MUqjihgKMCHQUUd950TtkT2';
 export const POLAR_KEY_PREFIX = 'CFS-';
 export const OFFLINE_KEY_PREFIX = 'CFS1.';
 

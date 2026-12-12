@@ -65,7 +65,7 @@ export function ProLicenseDialog({
     <ModalDialog
       open={open}
       title="Cashflow Sandbox Pro"
-      subtitle="Pay once ($29), own forever. No subscriptions, up to 5 devices, works offline."
+      subtitle="Pay once ($19), own forever. No subscriptions, up to 5 devices, works offline."
       onClose={onClose}
       error={error}
       testId="pro-license-dialog"
@@ -112,8 +112,9 @@ export function ProLicenseDialog({
             target="_blank"
             rel="noopener noreferrer"
             class="cf-btn cf-btn--primary cf-btn--sm"
+            data-testid="pro-checkout-link"
           >
-            Get Pro ($29 One-Time)
+            Get Pro ($19 One-Time)
           </a>
         </div>
       )}

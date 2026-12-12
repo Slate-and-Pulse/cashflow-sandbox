@@ -231,7 +231,7 @@ function walkFiles(dir, exts) {
     }
     // Raw-HTML AI discovery check: landing page must contain visible pricing & offline guarantee without JS
     if (
-      idxHtml.includes('$29') &&
+      idxHtml.includes('$19') &&
       idxHtml.includes('100% Offline') &&
       idxHtml.includes('./app/') &&
       !idxHtml.includes('via Polar')

@@ -18,4 +18,4 @@
 ## Strict Privacy Model
 - Zero bank logins (no Plaid / Open Banking).
 - Zero cloud storage, zero analytics, zero telemetry, zero AI processing user finances.
-- Free forever for everyday planning; optional $29 one-time Pro license with offline cached activation.
+- Free forever for everyday planning; optional $19 one-time Pro license with offline cached activation.

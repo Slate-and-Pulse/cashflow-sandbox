@@ -37,6 +37,11 @@ test('Free cap LimitDialog (no dead disabled buttons), Polar mock activation, AE
     await page.waitForSelector('[data-testid="limit-dialog"]');
     await page.click('[data-testid="limit-unlock-pro-btn"]');
     await page.waitForSelector('[data-testid="pro-license-dialog"]');
+    const checkoutHref = await page.locator('[data-testid="pro-checkout-link"]').getAttribute('href');
+    assert.ok(
+      checkoutHref && checkoutHref.startsWith('https://buy.polar.sh/polar_cl_'),
+      `Expected live Polar checkout URL, got ${checkoutHref}`
+    );
 
     // 2. Mock Polar /validate route and activate Pro key + verify offline reload persistence
     await page.route('https://api.polar.sh/v1/customer-portal/license-keys/validate', async (route) => {

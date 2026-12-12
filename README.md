@@ -40,7 +40,7 @@ npm run qa:visual   # Layer-4 Playwright screenshot capture across 3 themes & 4 
 | Tier | Includes |
 | :--- | :--- |
 | **Free** | Live SVG Sankey Cashflow diagram, 3 themes (`Midnight Slate`, `Paper Light`, `High Contrast`), 8 currencies (`USD`, `EUR`, `GBP`, `PLN`, `CAD`, `AUD`, `CHF`, `JPY`), 1 active What-If scenario (up to 3 years), up to 2 Life Events, local CSV preview & apply (first 25 rows), plain `.cashflow` JSON backup/restore, PNG/SVG chart export, watermarked HTML Snapshot preview |
-| **Pro ($29 one-time via Polar)** | Unlimited side-by-side What-If scenarios (up to 10-year horizon), unlimited Life Events, lump-sum annual/quarterly bill hit simulation, unlimited local CSV rows + saved keyword rules, AES-256-GCM password-encrypted `.cashflow.enc` vaults, clean unlimited Single-File Interactive HTML Snapshots (Normal & Percentages-Only redacted mode) |
+| **Pro ($19 one-time)** | Unlimited side-by-side What-If scenarios (up to 10-year horizon), unlimited Life Events, lump-sum annual/quarterly bill hit simulation, unlimited local CSV rows + saved keyword rules, AES-256-GCM password-encrypted `.cashflow.enc` vaults, clean unlimited Single-File Interactive HTML Snapshots (Normal & Percentages-Only redacted mode) |
 
 ## Repository Structure
 
