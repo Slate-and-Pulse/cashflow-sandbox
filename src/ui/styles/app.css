@@ -595,6 +595,7 @@ body {
   font: inherit;
   font-size: 0.86rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
@@ -698,6 +699,7 @@ body {
 /* Segmented Controls */
 .cf-seg-group {
   display: inline-flex;
+  align-self: flex-start;
   background: var(--cf-surface-subtle);
   border: 1px solid var(--cf-border);
   border-radius: 9px;
@@ -958,6 +960,7 @@ input[type='range']::-moz-range-thumb {
 .cf-field {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 4px;
   font-size: 0.8rem;
   color: var(--cf-ink-muted);

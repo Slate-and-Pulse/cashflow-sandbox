@@ -180,7 +180,29 @@ async function main() {
       captured.push(path.relative(process.cwd(), file));
     }
 
-    // 6. Privacy page
+    // 6. Exported Single-File Interactive HTML Snapshot rendered via file://
+    {
+      await page.setViewportSize({ width: 1280, height: 840 });
+      await page.click('[data-testid="open-export-btn"]');
+      await page.waitForSelector('[data-testid="export-html-snapshot-btn"]');
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.click('[data-testid="export-html-snapshot-btn"]'),
+      ]);
+      const snapHtmlPath = path.join(OUT_DIR, 'sample-snapshot-preview.html');
+      await download.saveAs(snapHtmlPath);
+      const snapPage = await browser.newPage({ viewport: { width: 1280, height: 840 } });
+      snapPage.on('pageerror', (err) => errors.push(`snapshot pageerror: ${err.message}`));
+      await snapPage.goto(`file://${snapHtmlPath}`, { waitUntil: 'load' });
+      await snapPage.waitForSelector('[data-testid="snapshot-app"]');
+      const file = path.join(OUT_DIR, 'snapshot-file-view.png');
+      await snapPage.screenshot({ path: file, fullPage: true });
+      captured.push(path.relative(process.cwd(), file));
+      await snapPage.close();
+      await page.keyboard.press('Escape');
+    }
+
+    // 7. Privacy page
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto(`${url}/privacy.html`, { waitUntil: 'networkidle' });
     {

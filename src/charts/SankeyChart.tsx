@@ -233,7 +233,8 @@ export function SankeyChart({
           </>
         ) : (
           <span class="cf-chart-readout__hint">
-            Hover any stream to inspect monthly, annual, and % share. Click a bucket to edit.
+            Hover any stream to inspect monthly, annual, and % share.
+            {onSelectBucket ? ' Click a bucket to edit.' : ''}
           </span>
         )}
       </div>

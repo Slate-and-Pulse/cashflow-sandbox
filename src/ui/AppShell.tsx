@@ -35,9 +35,9 @@ import {
 import { applyThemeToDocument, type ThemeId } from '../core/themes';
 import { HeaderBar } from './components/HeaderBar';
 import { KpiStrip } from './components/KpiStrip';
-import { ModalDialog } from './components/ModalDialog';
 import { UndoHistoryManager } from './components/UndoHistory';
 import { CsvImportDialog } from './dialogs/CsvImportDialog';
+import { ExportDialog } from './dialogs/ExportDialog';
 import { GuideDialog } from './dialogs/GuideDialog';
 import { InstallAppDialog } from './dialogs/InstallAppDialog';
 import { LifeEventDialog } from './dialogs/LifeEventDialog';
@@ -682,15 +682,14 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
         onClose={() => setActiveModal(null)}
       />
 
-      {/* Export dialog wired cleanly in Milestone 4 */}
-      <ModalDialog
+      <ExportDialog
         open={activeModal === 'export'}
-        title="Export Charts & HTML Snapshot"
+        doc={doc}
+        theme={theme}
+        isPro={license.isPro}
+        onOpenLimit={() => openLimit('snapshot')}
         onClose={() => setActiveModal(null)}
-        testId="export-dialog"
-      >
-        <p class="cf-muted-note">Signature PNG, SVG, and Single-File HTML exports arriving in Milestone 4.</p>
-      </ModalDialog>
+      />
 
       {toastMsg && (
         <div class="cf-toast" role="status" aria-live="polite">
