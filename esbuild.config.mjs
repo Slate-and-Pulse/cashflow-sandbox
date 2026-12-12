@@ -47,11 +47,18 @@ function ensureIcons() {
 function copyStaticWebFiles() {
   ensureDir(DIST_WEB);
 
-  // Version-stamped index.html
+  // Version-stamped landing index.html
   const indexHtml = fs
     .readFileSync(path.join(SRC_WEB, 'index.html'), 'utf8')
     .replaceAll('__APP_VERSION__', APP_VERSION);
   fs.writeFileSync(path.join(DIST_WEB, 'index.html'), indexHtml);
+
+  // Version-stamped workspace app/index.html
+  const appIndexHtml = fs
+    .readFileSync(path.join(SRC_WEB, 'app', 'index.html'), 'utf8')
+    .replaceAll('__APP_VERSION__', APP_VERSION);
+  ensureDir(path.join(DIST_WEB, 'app'));
+  fs.writeFileSync(path.join(DIST_WEB, 'app', 'index.html'), appIndexHtml);
 
   // Version-stamped sw.js
   const swJs = fs
@@ -61,6 +68,9 @@ function copyStaticWebFiles() {
 
   // Direct copies
   const staticFiles = [
+    'CNAME',
+    'landing.css',
+    'landingInstall.js',
     'manifest.webmanifest',
     'privacy.html',
     'robots.txt',
@@ -82,7 +92,7 @@ function copyStaticWebFiles() {
     copyFile(cssSrc, path.join(DIST_WEB, 'app.css'));
   }
 
-  // .nojekyll for GitHub Pages (CNAME omitted until domain registration is confirmed)
+  // .nojekyll for GitHub Pages
   fs.writeFileSync(path.join(DIST_WEB, '.nojekyll'), '');
 
   ensureIcons();

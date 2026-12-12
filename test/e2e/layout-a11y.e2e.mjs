@@ -14,8 +14,10 @@ test('Layout invariants, single-row header, mobile 16px inputs, popover clamp, d
     const page = await context.newPage();
     const { externalRequests, pageErrors } = trackNetworkAndErrors(page, origin);
 
-    // 1. HTTP 200 on all trust, SEO & PWA endpoints
+    // 1. HTTP 200 on all trust, SEO, storefront & PWA endpoints
     const endpoints = [
+      '/',
+      '/app/',
       '/privacy.html',
       '/robots.txt',
       '/sitemap.xml',
@@ -29,14 +31,14 @@ test('Layout invariants, single-row header, mobile 16px inputs, popover clamp, d
       assert.equal(res.status, 200, `Expected HTTP 200 for ${ep}, got ${res.status}`);
     }
 
-    // 2. Layout overflow & single-row header across all 4 viewports
+    // 2. Layout overflow & single-row header across all 4 viewports on /app/
     const viewports = [
       { width: 1360, height: 860 },
       { width: 1024, height: 768 },
       { width: 768, height: 1024 },
       { width: 390, height: 844 },
     ];
-    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.goto(`${url}/app/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="sankey-chart"]');
 
     for (const vp of viewports) {
@@ -56,8 +58,10 @@ test('Layout invariants, single-row header, mobile 16px inputs, popover clamp, d
       assert.ok(m.headerOverflow <= 2, `Header overflow at ${vp.width}x${vp.height}: ${m.headerOverflow}`);
     }
 
-    // 3. Mobile 390px: Settings popover clamped inside viewport + 16px input font size + visible modal Save button
+    // 3. Mobile 390px: Readable mobile flow breakdown + Settings popover clamp + 16px inputs + modal Save button
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(80);
+    assert.equal(await page.locator('[data-testid="mobile-flow-breakdown"]').isVisible(), true);
     await page.click('[data-testid="open-settings-btn"]');
     await page.waitForTimeout(80);
     const popBox = await page.locator('[data-testid="settings-popover"]').boundingBox();
@@ -82,7 +86,18 @@ test('Layout invariants, single-row header, mobile 16px inputs, popover clamp, d
     await page.keyboard.press('Escape');
     await page.waitForSelector('[data-testid="life-event-dialog"]', { state: 'detached' });
 
-    // 4. Desktop: backdrop click closes dialog + global '?' shortcut blocked inside inputs & dialogs
+    // 4. Laptop 1024x768: clicking Numbers opens slide-over sheet visibly above the fold
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.click('[data-testid="toggle-numbers-btn"]');
+    await page.waitForSelector('[data-testid="numbers-drawer"]');
+    const drawerBox = await page.locator('[data-testid="numbers-drawer"]').boundingBox();
+    assert.ok(
+      drawerBox && drawerBox.y >= 0 && drawerBox.y < 120 && drawerBox.width >= 300,
+      `Numbers drawer must appear above the fold on 1024x768 laptop, got ${JSON.stringify(drawerBox)}`
+    );
+    await page.click('[data-testid="close-numbers-btn"]');
+
+    // 5. Desktop: backdrop click closes dialog + global '?' shortcut blocked inside inputs & dialogs
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.click('[data-testid="open-pro-btn"]');
     await page.waitForSelector('[data-testid="pro-license-dialog"]');

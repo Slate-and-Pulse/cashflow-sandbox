@@ -83,10 +83,10 @@ export function ExportDialog({
       );
       setStatus(
         useRedacted
-          ? 'Downloaded Percentages-Only Interactive HTML Snapshot (zero raw dollar amounts inside).'
+          ? 'Downloaded Percentages-Only Snapshot (all raw currency amounts removed).'
           : isPro
-            ? 'Downloaded clean Single-File Interactive HTML Snapshot.'
-            : 'Downloaded Free Watermarked Preview HTML Snapshot.'
+            ? 'Downloaded clean Interactive Offline Snapshot.'
+            : 'Downloaded Free Preview Snapshot.'
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to build HTML snapshot.');
@@ -149,7 +149,7 @@ export function ExportDialog({
           onChange={(e) => handleToggleRedacted((e.currentTarget as HTMLInputElement).checked)}
         />
         <span>
-          <strong>Percentages-Only Privacy Mode</strong> (strips all raw dollar amounts before export)
+          <strong>Percentages-Only Privacy Mode</strong> (removes all raw currency amounts before export)
           {!isPro && <span class="cf-cap-pill">Pro</span>}
         </span>
       </label>
@@ -158,10 +158,10 @@ export function ExportDialog({
       <section class="cf-vault-box">
         <div class="cf-card__header" style={{ marginBottom: '4px' }}>
           <div>
-            <h3 class="cf-subheading">Single-File Interactive HTML Money Snapshot</h3>
+            <h3 class="cf-subheading">Shareable Interactive Snapshot (.html)</h3>
             <p class="cf-card__sub">
-              One self-contained .html file with live Sankey, Runway, and What-If sliders. Share via
-              AirDrop, Signal, or USB - opens in any browser with zero network access.
+              One self-contained file your partner or coach can open on any laptop or tablet - drag
+              sliders together via AirDrop, Signal, or USB with zero internet access.
             </p>
           </div>
         </div>

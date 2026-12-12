@@ -108,3 +108,24 @@ test('Currency detection, formatting, and EU/US/JPY parsing work accurately', ()
   assert.ok(formatMoney(150000, 'JPY', 'ja-JP').includes('150,000'));
   assert.ok(formatMoney(-12500, 'USD', 'en-US').startsWith('-'));
 });
+
+test('Income cadences (biweekly & annual) normalize accurately through schema validation', async () => {
+  const { validateAndFix } = await import('../../src/core/schema');
+  const raw = {
+    schemaVersion: 1,
+    id: 'doc_cadence',
+    name: 'Biweekly Earner',
+    currency: 'USD',
+    startingCashCents: 500_000,
+    emergencyTargetMonths: 6,
+    incomes: [
+      { id: 'i1', label: 'Biweekly Pay', cadence: 'biweekly', amountCents: 250_000, monthlyCents: 0 },
+      { id: 'i2', label: 'Annual Bonus', cadence: 'annual', amountCents: 1_200_000, monthlyCents: 0 },
+    ],
+    buckets: [],
+    scenarios: [],
+  };
+  const fixed = validateAndFix(raw, 'USD');
+  assert.equal(fixed.incomes[0]!.monthlyCents, Math.round((250_000 * 26) / 12));
+  assert.equal(fixed.incomes[1]!.monthlyCents, 100_000);
+});

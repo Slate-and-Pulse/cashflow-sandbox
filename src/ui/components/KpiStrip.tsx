@@ -56,7 +56,7 @@ export function KpiStrip({
         data-testid="kpi-surplus"
       >
         <span class="cf-kpi-card__label">
-          {isDeficit ? 'Monthly Deficit' : 'Unallocated Surplus'}
+          {isDeficit ? 'Monthly Deficit' : 'Leftover Each Month'}
         </span>
         <strong class="cf-kpi-card__value cf-num">
           {redacted

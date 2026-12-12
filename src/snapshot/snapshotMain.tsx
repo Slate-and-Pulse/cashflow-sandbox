@@ -2,8 +2,9 @@ import { type JSX, render } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { RunwayChart } from '../charts/RunwayChart';
 import { SankeyChart } from '../charts/SankeyChart';
-import { computeSankeyLayout } from '../core/moneyMath';
-import { simulateRunway } from '../core/runwayEngine';
+import { formatMoney } from '../core/currencies';
+import { computeSankeyLayout, findPrimaryHousingBucketLabel } from '../core/moneyMath';
+import { formatProjectionMonth, simulateRunway } from '../core/runwayEngine';
 import {
   type CashflowDocument,
   getActiveScenario,
@@ -47,14 +48,19 @@ function SnapshotViewerApp({ envelope, initialDoc }: SnapshotAppProps) {
   }, [theme]);
 
   const activeScenario = useMemo(() => getActiveScenario(doc), [doc]);
+  const housingLabel = useMemo(() => findPrimaryHousingBucketLabel(doc.buckets), [doc.buckets]);
   const sankeyLayout = useMemo(
-    () => computeSankeyLayout(doc, activeScenario, 760, 340),
+    () => computeSankeyLayout(doc, activeScenario, 800, 340),
     [doc, activeScenario]
   );
   const runwaySim = useMemo(() => {
     const others = doc.scenarios.filter((s) => s.id !== activeScenario.id).slice(0, 3);
     return simulateRunway(doc, activeScenario, others);
   }, [doc, activeScenario]);
+
+  const housingStep = doc.currency === 'JPY' ? 5000 : doc.currency === 'PLN' ? 10000 : 5000;
+  const housingMin = -housingStep * 20;
+  const housingMax = housingStep * 30;
 
   useEffect(() => {
     const win = window as unknown as Record<string, unknown>;
@@ -164,7 +170,7 @@ function SnapshotViewerApp({ envelope, initialDoc }: SnapshotAppProps) {
             <section class="cf-card">
               <div class="cf-card__header">
                 <div>
-                  <h2 class="cf-card__title">Monthly Cashflow Flow</h2>
+                  <h2 class="cf-card__title">Monthly Cashflow</h2>
                   <p class="cf-card__sub">
                     {redacted ? 'Normalized shares of monthly net inflow' : activeScenario.name}
                   </p>
@@ -185,7 +191,7 @@ function SnapshotViewerApp({ envelope, initialDoc }: SnapshotAppProps) {
                   <p class="cf-card__sub">
                     {redacted
                       ? `${activeScenario.horizonMonths}-month balance in months of baseline burn`
-                      : `${activeScenario.horizonMonths}-month liquid cash projection`}
+                      : `${activeScenario.horizonMonths}-month liquid balance vs. current plan`}
                   </p>
                 </div>
               </div>
@@ -261,6 +267,33 @@ function SnapshotViewerApp({ envelope, initialDoc }: SnapshotAppProps) {
                   />
                 </div>
 
+                {!redacted && (
+                  <div class="cf-slider-row">
+                    <div class="cf-slider-row__head">
+                      <label for="snap-housing">Housing / Rent Change</label>
+                      <output for="snap-housing" class="cf-slider-val cf-num" data-testid="snap-val-housing">
+                        {formatMoney(activeScenario.housingDeltaCents, doc.currency, doc.locale, { showSign: true })}/mo
+                      </output>
+                    </div>
+                    <input
+                      id="snap-housing"
+                      data-testid="snap-slider-housing"
+                      type="range"
+                      min={housingMin}
+                      max={housingMax}
+                      step={housingStep}
+                      value={activeScenario.housingDeltaCents}
+                      style={sliderStyle(activeScenario.housingDeltaCents, housingMin, housingMax)}
+                      onInput={(e) =>
+                        patchScenario({
+                          housingDeltaCents: Number((e.currentTarget as HTMLInputElement).value),
+                        })
+                      }
+                    />
+                    <span class="cf-slider-hint">Adjusts: {housingLabel}</span>
+                  </div>
+                )}
+
                 <div class="cf-slider-row">
                   <div class="cf-slider-row__head">
                     <label for="snap-inflation">Annual Inflation</label>
@@ -291,26 +324,49 @@ function SnapshotViewerApp({ envelope, initialDoc }: SnapshotAppProps) {
                     Life Events
                   </h3>
                   <ul class="cf-event-list">
-                    {activeScenario.events.map((ev) => (
-                      <li key={ev.id} class="cf-event-chip">
-                        <label class="cf-event-chip__toggle">
-                          <input
-                            type="checkbox"
-                            checked={ev.enabled}
-                            onChange={() => toggleEvent(ev.id)}
-                          />
-                          <span class="cf-event-chip__info">
-                            <strong>{ev.label}</strong>
-                            <small class="cf-num">
-                              M{ev.startMonth}
-                              {ev.durationMonths > 1
-                                ? `-M${ev.startMonth + ev.durationMonths - 1}`
-                                : ''}
-                            </small>
-                          </span>
-                        </label>
-                      </li>
-                    ))}
+                    {activeScenario.events.map((ev) => {
+                      const when = ev.ongoing
+                        ? `From ${formatProjectionMonth(ev.startMonth, { shortYear: true })}`
+                        : ev.durationMonths > 1
+                          ? `${formatProjectionMonth(ev.startMonth, { shortYear: true })} - ${formatProjectionMonth(ev.startMonth + ev.durationMonths - 1, { shortYear: true })}`
+                          : formatProjectionMonth(ev.startMonth, { shortYear: true });
+                      const parts: string[] = [];
+                      if (!redacted) {
+                        if (ev.oneTimeDeltaCents !== 0) {
+                          parts.push(
+                            formatMoney(ev.oneTimeDeltaCents, doc.currency, doc.locale, { showSign: true })
+                          );
+                        }
+                        if (ev.monthlyIncomeDeltaCents !== 0) {
+                          parts.push(
+                            `Income ${formatMoney(ev.monthlyIncomeDeltaCents, doc.currency, doc.locale, { showSign: true })}/mo`
+                          );
+                        }
+                        if (ev.monthlySpendDeltaCents !== 0) {
+                          parts.push(
+                            `Spend ${formatMoney(ev.monthlySpendDeltaCents, doc.currency, doc.locale, { showSign: true })}/mo`
+                          );
+                        }
+                      }
+                      return (
+                        <li key={ev.id} class={`cf-event-chip${ev.enabled ? '' : ' cf-event-chip--muted'}`}>
+                          <label class="cf-event-chip__toggle">
+                            <input
+                              type="checkbox"
+                              checked={ev.enabled}
+                              onChange={() => toggleEvent(ev.id)}
+                            />
+                            <span class="cf-event-chip__info">
+                              <strong>{ev.label}</strong>
+                              <small class="cf-num">
+                                {when}
+                                {parts.length > 0 ? ` · ${parts.join(', ')}` : ''}
+                              </small>
+                            </span>
+                          </label>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}

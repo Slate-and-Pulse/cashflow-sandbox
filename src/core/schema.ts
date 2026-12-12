@@ -11,7 +11,12 @@ export type Cadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'annual'
 export interface IncomeItem {
   id: string;
   label: string;
+  /** Monthly-equivalent net income in integer minor units (always normalized for math & v1 compatibility). */
   monthlyCents: number;
+  /** Optional pay cadence (defaults to 'monthly' when omitted). */
+  cadence?: Cadence;
+  /** Raw net amount per cadence when cadence !== 'monthly'. */
+  amountCents?: number;
 }
 
 export interface BucketItem {
@@ -32,6 +37,10 @@ export interface LifeEvent {
   enabled: boolean;
   startMonth: number;
   durationMonths: number;
+  /** When true, monthly income/spend changes persist from startMonth through the end of the timeline. */
+  ongoing?: boolean;
+  /** When true, locked savings contributions pause proportionally during income drops. */
+  pauseLockedSavings?: boolean;
   monthlyIncomeDeltaCents: number;
   monthlySpendDeltaCents: number;
   oneTimeDeltaCents: number;
@@ -45,6 +54,8 @@ export interface Scenario {
   spendDeltaPct: number;
   housingDeltaCents: number;
   annualInflationPct: number;
+  /** Optional annual interest/yield percentage on positive liquid cash (0..15, default 0). */
+  annualCashYieldPct?: number;
   lumpSumBills: boolean;
   events: LifeEvent[];
 }
@@ -54,6 +65,8 @@ export interface CsvRule {
   pattern: string;
   bucketLabel: string;
   group: BucketGroup;
+  /** 'ignore' skips transfers, card autopays, and internal moves so they never double-count. */
+  action?: 'bucket' | 'ignore';
 }
 
 export interface CashflowDocument {
@@ -77,7 +90,7 @@ export const FREE_MAX_SCENARIOS = 1;
 export const FREE_MAX_HORIZON_MONTHS = 36;
 export const PRO_MAX_HORIZON_MONTHS = 120;
 export const FREE_MAX_LIFE_EVENTS = 2;
-export const FREE_MAX_CSV_ROWS = 25;
+export const FREE_MAX_CSV_ROWS = 60;
 
 export const BUCKET_GROUPS: readonly BucketGroup[] = [
   'essentials',
@@ -112,6 +125,10 @@ export const CADENCE_LABELS: Record<Cadence, string> = {
 };
 
 export const DEFAULT_CSV_RULES: CsvRule[] = [
+  { id: 'rule_ign_cc', pattern: 'CREDIT CARD PAYMENT', bucketLabel: 'Transfer (Ignored)', group: 'living', action: 'ignore' },
+  { id: 'rule_ign_autopay', pattern: 'AUTOPAY', bucketLabel: 'Transfer (Ignored)', group: 'living', action: 'ignore' },
+  { id: 'rule_ign_xfer', pattern: 'INTERNAL TRANSFER', bucketLabel: 'Transfer (Ignored)', group: 'living', action: 'ignore' },
+  { id: 'rule_ign_pl', pattern: 'PRZELEW WLASNY', bucketLabel: 'Transfer (Ignored)', group: 'living', action: 'ignore' },
   { id: 'rule_rent', pattern: 'RENT', bucketLabel: 'Housing & Utilities', group: 'essentials' },
   { id: 'rule_mort', pattern: 'MORTGAGE', bucketLabel: 'Housing & Utilities', group: 'essentials' },
   { id: 'rule_util', pattern: 'ELECTRIC', bucketLabel: 'Housing & Utilities', group: 'essentials' },
@@ -119,6 +136,7 @@ export const DEFAULT_CSV_RULES: CsvRule[] = [
   { id: 'rule_tj', pattern: 'TRADER JOE', bucketLabel: 'Groceries & Dining', group: 'living' },
   { id: 'rule_wf', pattern: 'WHOLE FOODS', bucketLabel: 'Groceries & Dining', group: 'living' },
   { id: 'rule_lidl', pattern: 'LIDL', bucketLabel: 'Groceries & Dining', group: 'living' },
+  { id: 'rule_bied', pattern: 'BIEDRONKA', bucketLabel: 'Groceries & Dining', group: 'living' },
   { id: 'rule_uber', pattern: 'UBER', bucketLabel: 'Transport & Commute', group: 'living' },
   { id: 'rule_loan', pattern: 'LOAN', bucketLabel: 'Loan & Debt', group: 'debt' },
   { id: 'rule_vang', pattern: 'VANGUARD', bucketLabel: 'Index Savings', group: 'savings' },
@@ -157,6 +175,7 @@ export function createDefaultScenario(currency: CurrencyCode = 'USD'): Scenario 
         enabled: true,
         startMonth: 10,
         durationMonths: 4,
+        pauseLockedSavings: true,
         monthlyIncomeDeltaCents: -scaleForCurrency(560000, currency),
         monthlySpendDeltaCents: -scaleForCurrency(45000, currency),
         oneTimeDeltaCents: 0,
@@ -386,6 +405,22 @@ function isCadence(value: unknown): value is Cadence {
 
 const MAX_MINOR = 900_000_000_000; // $9B in cents, well inside safe integer range
 
+function normalizeCadenceToMonthly(amountCents: number, cadence: Cadence): number {
+  const safe = Number.isFinite(amountCents) ? Math.max(0, Math.round(amountCents)) : 0;
+  switch (cadence) {
+    case 'weekly':
+      return Math.round((safe * 52) / 12);
+    case 'biweekly':
+      return Math.round((safe * 26) / 12);
+    case 'monthly':
+      return safe;
+    case 'quarterly':
+      return Math.round(safe / 3);
+    case 'annual':
+      return Math.round(safe / 12);
+  }
+}
+
 export function validateAndFix(
   raw: unknown,
   fallbackCurrency: CurrencyCode = 'USD'
@@ -422,11 +457,27 @@ export function validateAndFix(
     let itemId = cleanId(rec.id, `inc_${i + 1}`);
     while (seenIncIds.has(itemId)) itemId = `${itemId}_${i}`;
     seenIncIds.add(itemId);
-    incomes.push({
-      id: itemId,
-      label: cleanLabel(rec.label, `Income ${i + 1}`),
-      monthlyCents: clampInt(rec.monthlyCents, 0, 0, MAX_MINOR),
-    });
+    const cadence: Cadence = isCadence(rec.cadence) ? rec.cadence : 'monthly';
+    const rawMonthly = clampInt(rec.monthlyCents, 0, 0, MAX_MINOR);
+    if (cadence !== 'monthly') {
+      const amountCents =
+        typeof rec.amountCents === 'number' && Number.isFinite(rec.amountCents)
+          ? clampInt(rec.amountCents, rawMonthly, 0, MAX_MINOR)
+          : rawMonthly;
+      incomes.push({
+        id: itemId,
+        label: cleanLabel(rec.label, `Income ${i + 1}`),
+        cadence,
+        amountCents,
+        monthlyCents: normalizeCadenceToMonthly(amountCents, cadence),
+      });
+    } else {
+      incomes.push({
+        id: itemId,
+        label: cleanLabel(rec.label, `Income ${i + 1}`),
+        monthlyCents: rawMonthly,
+      });
+    }
   }
 
   const rawBuckets = Array.isArray(obj.buckets) ? obj.buckets : [];
@@ -473,7 +524,7 @@ export function validateAndFix(
       let evId = cleanId(evRec.id, `evt_${j + 1}`);
       while (seenEvtIds.has(evId)) evId = `${evId}_${j}`;
       seenEvtIds.add(evId);
-      events.push({
+      const evtObj: LifeEvent = {
         id: evId,
         label: cleanLabel(evRec.label, `Event ${j + 1}`),
         enabled: typeof evRec.enabled === 'boolean' ? evRec.enabled : true,
@@ -482,10 +533,18 @@ export function validateAndFix(
         monthlyIncomeDeltaCents: clampInt(evRec.monthlyIncomeDeltaCents, 0, -MAX_MINOR, MAX_MINOR),
         monthlySpendDeltaCents: clampInt(evRec.monthlySpendDeltaCents, 0, -MAX_MINOR, MAX_MINOR),
         oneTimeDeltaCents: clampInt(evRec.oneTimeDeltaCents, 0, -MAX_MINOR, MAX_MINOR),
-      });
+      };
+      if (evRec.ongoing === true) evtObj.ongoing = true;
+      if (evRec.pauseLockedSavings === true) evtObj.pauseLockedSavings = true;
+      events.push(evtObj);
     }
 
-    scenarios.push({
+    const yieldPct =
+      typeof rec.annualCashYieldPct === 'number' && Number.isFinite(rec.annualCashYieldPct)
+        ? Math.max(0, Math.min(15, Math.round(rec.annualCashYieldPct * 10) / 10))
+        : 0;
+
+    const scnObj: Scenario = {
       id: scnId,
       name: cleanLabel(rec.name, `Scenario ${i + 1}`),
       horizonMonths: clampInt(rec.horizonMonths, 36, 12, PRO_MAX_HORIZON_MONTHS),
@@ -495,7 +554,9 @@ export function validateAndFix(
       annualInflationPct: clampInt(rec.annualInflationPct, 3, 0, 20),
       lumpSumBills: Boolean(rec.lumpSumBills),
       events,
-    });
+    };
+    if (yieldPct > 0) scnObj.annualCashYieldPct = yieldPct;
+    scenarios.push(scnObj);
   }
 
   if (scenarios.length === 0) {
@@ -519,12 +580,14 @@ export function validateAndFix(
     let rId = cleanId(rec.id, `rule_${i + 1}`);
     while (seenRuleIds.has(rId)) rId = `${rId}_${i}`;
     seenRuleIds.add(rId);
-    csvRules.push({
+    const ruleObj: CsvRule = {
       id: rId,
       pattern,
       bucketLabel: cleanLabel(rec.bucketLabel, 'General Living'),
       group: isBucketGroup(rec.group) ? rec.group : 'living',
-    });
+    };
+    if (rec.action === 'ignore') ruleObj.action = 'ignore';
+    csvRules.push(ruleObj);
   }
 
   return {

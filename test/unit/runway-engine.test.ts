@@ -133,3 +133,73 @@ test('Pro lump-sum annual/quarterly bill toggle reveals seasonal dips on renewal
   // Over a full 12-month cycle with 0% inflation, ending balance equals smoothed!
   assert.equal(resSmooth.endBalanceCents, resLumpy.endBalanceCents);
 });
+
+test('v0.2 runway features: Baseline inflation parity, ongoing events, pauseLockedSavings, cash yield, and recovery tracking', () => {
+  const doc = createPresetDocument('blank', 'USD');
+  doc.startingCashCents = 1_000_000; // $10,000
+  doc.emergencyTargetMonths = 6; // $12,000 target (starts below target!)
+  doc.incomes = [{ id: 'i1', label: 'Salary', monthlyCents: 400_000 }];
+  doc.buckets = [
+    { id: 'b1', label: 'Living', group: 'essentials', cadence: 'monthly', amountCents: 200_000, liquid: false, renewalMonth: 1 },
+    { id: 'b2', label: '401k', group: 'savings', cadence: 'monthly', amountCents: 50_000, liquid: false, renewalMonth: 1 },
+  ];
+
+  // 1. Baseline & Active match identically when sliders=0 and no events, even with 3% inflation + 4% yield
+  const neutralScn: Scenario = {
+    id: 'scn_neutral',
+    name: 'Neutral',
+    horizonMonths: 24,
+    incomeDeltaPct: 0,
+    spendDeltaPct: 0,
+    housingDeltaCents: 0,
+    annualInflationPct: 3,
+    annualCashYieldPct: 4,
+    lumpSumBills: false,
+    events: [],
+  };
+  const simNeutral = simulateRunway(doc, neutralScn);
+  assert.equal(simNeutral.active.endBalanceCents, simNeutral.baseline.endBalanceCents);
+  assert.equal(simNeutral.active.startedBelowEmergency, true);
+  assert.equal(simNeutral.active.emergencyRecoveryMonth, 2);
+  assert.equal(simNeutral.active.emergencyDropMonth, null);
+  assert.ok(simNeutral.active.points[1]!.interestEarnedCents > 0);
+  assert.equal(simNeutral.active.totalLockedSavingsCents, 24 * 50_000);
+
+  // 2. Ongoing event persists to end of 60-month horizon, and pauseLockedSavings halts 401k during 0-income break
+  const scnEvents: Scenario = {
+    ...neutralScn,
+    horizonMonths: 60,
+    annualInflationPct: 0,
+    annualCashYieldPct: 0,
+    events: [
+      {
+        id: 'e_payoff',
+        label: 'Debt Paid Off',
+        enabled: true,
+        startMonth: 10,
+        durationMonths: 1,
+        ongoing: true,
+        monthlyIncomeDeltaCents: 0,
+        monthlySpendDeltaCents: -40_000,
+        oneTimeDeltaCents: 0,
+      },
+      {
+        id: 'e_break',
+        label: 'Unpaid Leave',
+        enabled: true,
+        startMonth: 20,
+        durationMonths: 2,
+        pauseLockedSavings: true,
+        monthlyIncomeDeltaCents: -400_000,
+        monthlySpendDeltaCents: 0,
+        oneTimeDeltaCents: 0,
+      },
+    ],
+  };
+  const res = simulateScenarioSeries(doc, scnEvents);
+  // Ongoing event still active at month 60!
+  assert.equal(res.points[60]!.expenseCents, 160_000);
+  // During unpaid leave (M20-M21), locked savings drops to $0 instead of draining cash
+  assert.equal(res.points[20]!.lockedSavingsCents, 0);
+  assert.equal(res.points[22]!.lockedSavingsCents, 50_000);
+});

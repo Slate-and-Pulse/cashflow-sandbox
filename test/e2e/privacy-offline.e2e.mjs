@@ -16,7 +16,10 @@ test('Zero outbound network requests across normal financial workflows and file:
     const page = await context.newPage();
     const { externalRequests, pageErrors } = trackNetworkAndErrors(page, origin);
 
+    // Verify static landing page at `/` navigates cleanly to `/app/` with 0 external calls
     await page.goto(url, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="landing-open-cta"]');
+    await page.click('[data-testid="landing-open-cta"]');
     await page.waitForSelector('[data-testid="sankey-chart"]');
 
     // Drag slider
@@ -69,7 +72,7 @@ test('Real Service Worker offline reload via /?sw=1 works when browser goes offl
     const page = await context.newPage();
     const { externalRequests, pageErrors } = trackNetworkAndErrors(page, origin);
 
-    await page.goto(`${url}/?sw=1`, { waitUntil: 'networkidle' });
+    await page.goto(`${url}/app/?sw=1`, { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="sankey-chart"]');
 
     // Wait for SW registration & activation

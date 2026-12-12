@@ -1,5 +1,5 @@
 Contact: https://github.com/Slate-and-Pulse/cashflow-sandbox/security/advisories/new
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: en
-Canonical: https://cashflowsandbox.app/.well-known/security.txt
-Policy: https://cashflowsandbox.app/privacy.html
+Canonical: https://cashflowsandbox.com/.well-known/security.txt
+Policy: https://cashflowsandbox.com/privacy.html

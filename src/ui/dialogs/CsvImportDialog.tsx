@@ -42,6 +42,7 @@ const SAMPLE_CSV = [
   '2026-01-09,WHOLE FOODS,-245.00',
   '2026-01-12,UBER TRIP,-84.00',
   '2026-01-15,AUTO LOAN PAYMENT,-390.00',
+  '2026-01-17,CHASE CREDIT CARD PAYMENT,-1200.00',
   '2026-01-18,VANGUARD INDEX,-1200.00',
   '2026-01-21,NETFLIX SUBSCRIPTION,-18.99',
   '2026-02-01,EMPLOYER PAYROLL,5600.00',
@@ -49,7 +50,7 @@ const SAMPLE_CSV = [
   '2026-02-06,TRADER JOES MARKET,-410.00',
   '2026-02-14,UBER TRIP,-96.00',
   '2026-02-15,AUTO LOAN PAYMENT,-390.00',
-  '2026-02-18,VANGUARD INDEX,-1200.00',
+  '2026-02-26,VANGUARD INDEX,-1200.00',
 ].join('\n');
 
 export function CsvImportDialog({
@@ -66,10 +67,12 @@ export function CsvImportDialog({
   const [fileName, setFileName] = useState<string | null>(null);
   const [mapping, setMapping] = useState<CsvColumnMapping | null>(null);
   const [signFlip, setSignFlip] = useState(false);
+  const [overrideMonths, setOverrideMonths] = useState<number>(0); // 0 = Auto
+  const [excludedRows, setExcludedRows] = useState<Set<number>>(() => new Set());
   const [rules, setRules] = useState<CsvRule[]>(() => savedRules.map((r) => ({ ...r })));
   const [newPattern, setNewPattern] = useState('');
   const [newBucket, setNewBucket] = useState('');
-  const [newGroup, setNewGroup] = useState<BucketGroup>('living');
+  const [newGroup, setNewGroup] = useState<BucketGroup | 'ignore'>('living');
   const [error, setError] = useState<string | null>(null);
 
   const parsed = useMemo(() => {
@@ -88,19 +91,23 @@ export function CsvImportDialog({
       currency,
       signFlip,
       maxRows: isPro ? undefined : FREE_MAX_CSV_ROWS,
+      overrideMonths: overrideMonths > 0 ? overrideMonths : undefined,
+      excludedRowIndices: excludedRows,
     });
-  }, [parsed, effectiveMapping, rules, currency, signFlip, isPro]);
+  }, [parsed, effectiveMapping, rules, currency, signFlip, isPro, overrideMonths, excludedRows]);
 
   const loadCsvContent = (text: string, name: string) => {
     setError(null);
     const result = parseCsvRaw(text);
     if (result.headers.length < 2 || result.rows.length === 0) {
-      setError('Could not detect CSV columns and rows. Ensure the file has a header row.');
+      setError('Could not detect CSV columns and rows. Make sure the file has a header row.');
       return;
     }
     setRawText(text);
     setFileName(name);
     setMapping(guessColumnMapping(result.headers));
+    setOverrideMonths(0);
+    setExcludedRows(new Set());
   };
 
   const handleFile = async (file: File | null) => {
@@ -115,14 +122,43 @@ export function CsvImportDialog({
 
   const addRule = () => {
     const pat = newPattern.trim();
+    if (!pat) return;
+    if (newGroup === 'ignore') {
+      setRules((prev) => [
+        {
+          id: createId('rule'),
+          pattern: pat,
+          bucketLabel: 'Transfer (Ignored)',
+          group: 'living',
+          action: 'ignore',
+        },
+        ...prev,
+      ]);
+      setNewPattern('');
+      setNewBucket('');
+      return;
+    }
     const bkt = newBucket.trim();
-    if (!pat || !bkt) return;
+    if (!bkt) return;
     setRules((prev) => [
       { id: createId('rule'), pattern: pat, bucketLabel: bkt, group: newGroup },
       ...prev,
     ]);
     setNewPattern('');
     setNewBucket('');
+  };
+
+  const deleteRule = (ruleId: string) => {
+    setRules((prev) => prev.filter((r) => r.id !== ruleId));
+  };
+
+  const toggleExcludeRow = (rowIndex: number) => {
+    setExcludedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowIndex)) next.delete(rowIndex);
+      else next.add(rowIndex);
+      return next;
+    });
   };
 
   const handleApply = (mode: 'merge' | 'replace') => {
@@ -144,8 +180,8 @@ export function CsvImportDialog({
     <ModalDialog
       open={open}
       size="lg"
-      title="Local Bank / Card CSV Importer"
-      subtitle="Parsed 100% inside your browser. Zero upload, zero bank credentials."
+      title="Import Bank or Card Statement (CSV)"
+      subtitle="Reads your file right inside this browser. Nothing is uploaded and no bank login is needed."
       onClose={onClose}
       error={error}
       testId="csv-import-dialog"
@@ -186,8 +222,12 @@ export function CsvImportDialog({
       >
         <p class="cf-muted-note">
           {fileName
-            ? `Loaded: ${fileName} (${parsed?.rows.length ?? 0} rows, delimiter "${parsed?.delimiter === '\t' ? 'TAB' : parsed?.delimiter}")`
-            : 'Drop any bank or credit card .csv file here, or choose a file from disk.'}
+            ? `Loaded: ${fileName} (${parsed?.rows.length ?? 0} rows${
+                parsed && parsed.skippedPreambleRows > 0
+                  ? `, skipped ${parsed.skippedPreambleRows} header note line(s)`
+                  : ''
+              })`
+            : 'Drop any bank or credit card .csv file here, or choose a file from your computer.'}
         </p>
         <div class="cf-chip-row">
           <label class="cf-btn cf-btn--secondary cf-btn--sm">
@@ -338,21 +378,40 @@ export function CsvImportDialog({
             )}
           </div>
 
-          <label class="cf-inline-check" style={{ fontSize: '0.84rem' }}>
-            <input
-              type="checkbox"
-              checked={signFlip}
-              onChange={(e) => setSignFlip((e.currentTarget as HTMLInputElement).checked)}
-            />
-            <span>Flip signs (check if card charges appear as positive numbers)</span>
-          </label>
+          <div class="cf-csv-options-row">
+            <label class="cf-inline-check" style={{ fontSize: '0.84rem' }}>
+              <input
+                type="checkbox"
+                checked={signFlip}
+                onChange={(e) => setSignFlip((e.currentTarget as HTMLInputElement).checked)}
+              />
+              <span>Flip signs (check if card charges appear as positive numbers)</span>
+            </label>
 
-          {/* Quick local keyword rule adder */}
+            <label class="cf-inline-select">
+              <span>Statement length:</span>
+              <select
+                class="cf-select cf-select--compact"
+                data-testid="csv-period-select"
+                value={overrideMonths}
+                onChange={(e) => setOverrideMonths(Number((e.currentTarget as HTMLSelectElement).value))}
+              >
+                <option value={0}>Auto ({summary?.monthsDetected ?? 1} mo)</option>
+                <option value={1}>1 month</option>
+                <option value={2}>2 months</option>
+                <option value={3}>3 months</option>
+                <option value={6}>6 months</option>
+                <option value={12}>12 months</option>
+              </select>
+            </label>
+          </div>
+
+          {/* Quick local keyword / ignore rule adder */}
           <div class="cf-rule-adder">
             <input
               type="text"
               class="cf-input"
-              placeholder="Keyword (e.g. COSTCO)"
+              placeholder="Merchant or keyword (e.g. COSTCO)"
               value={newPattern}
               onKeyDown={(e) => {
                 if (e.isComposing || e.keyCode === 229) return;
@@ -366,7 +425,8 @@ export function CsvImportDialog({
             <input
               type="text"
               class="cf-input"
-              placeholder="Bucket name"
+              placeholder={newGroup === 'ignore' ? 'Ignored transfer/autopay' : 'Bucket name'}
+              disabled={newGroup === 'ignore'}
               value={newBucket}
               onKeyDown={(e) => {
                 if (e.isComposing || e.keyCode === 229) return;
@@ -381,7 +441,7 @@ export function CsvImportDialog({
               class="cf-select"
               value={newGroup}
               onChange={(e) =>
-                setNewGroup((e.currentTarget as HTMLSelectElement).value as BucketGroup)
+                setNewGroup((e.currentTarget as HTMLSelectElement).value as BucketGroup | 'ignore')
               }
             >
               {BUCKET_GROUPS.map((g) => (
@@ -389,11 +449,40 @@ export function CsvImportDialog({
                   {BUCKET_GROUP_LABELS[g]}
                 </option>
               ))}
+              <option value="ignore">Ignore (Transfer / Autopay)</option>
             </select>
             <button type="button" class="cf-btn cf-btn--secondary cf-btn--sm" onClick={addRule}>
               + Rule
             </button>
           </div>
+
+          {/* Editable Rules List */}
+          <details class="cf-assumptions">
+            <summary class="cf-assumptions__summary">
+              <span>Keyword &amp; Ignore Rules ({rules.length})</span>
+              <span class="cf-assumptions__meta">Edit or remove rules</span>
+            </summary>
+            <div class="cf-assumptions__body">
+              <div class="cf-rule-chips">
+                {rules.map((r) => (
+                  <span key={r.id} class="cf-pill">
+                    <span>
+                      <strong>{r.pattern}</strong> {'->'}{' '}
+                      {r.action === 'ignore' ? 'Ignore' : r.bucketLabel}
+                    </span>
+                    <button
+                      type="button"
+                      class="cf-pill-x"
+                      aria-label={`Remove rule ${r.pattern}`}
+                      onClick={() => deleteRule(r.id)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </details>
         </>
       )}
 
@@ -402,7 +491,8 @@ export function CsvImportDialog({
         <div>
           <div class="cf-card__header" style={{ marginBottom: '8px' }}>
             <span class="cf-popover__label">
-              Suggested Monthly Averages ({summary.monthsDetected} mo span · {summary.processedRows}/{summary.totalRows} rows)
+              Monthly Averages ({summary.effectiveMonths} mo · {summary.processedRows}/{summary.totalRows} rows
+              {summary.ignoredCount > 0 ? ` · ${summary.ignoredCount} ignored` : ''})
             </span>
             {summary.truncated && (
               <button
@@ -449,6 +539,56 @@ export function CsvImportDialog({
               </tbody>
             </table>
           </div>
+
+          {/* Collapsible Transaction Review with per-row exclude checkboxes */}
+          <details class="cf-assumptions" style={{ marginTop: '10px' }}>
+            <summary class="cf-assumptions__summary">
+              <span>Review Individual Transactions ({summary.transactions.length})</span>
+              <span class="cf-assumptions__meta">Uncheck transfers or one-offs</span>
+            </summary>
+            <div class="cf-assumptions__body">
+              <div class="cf-table-wrap">
+                <table class="cf-table" data-testid="csv-tx-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '32px' }}>Use</th>
+                      <th>Date</th>
+                      <th>Description</th>
+                      <th>Matched</th>
+                      <th style={{ textAlign: 'right' }}>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {summary.transactions.slice(0, 120).map((tx) => {
+                      const autoIgnored = tx.matchedGroup === 'ignored';
+                      return (
+                        <tr
+                          key={tx.rowIndex}
+                          style={tx.excluded ? { opacity: 0.48 } : undefined}
+                        >
+                          <td>
+                            <input
+                              type="checkbox"
+                              checked={!tx.excluded}
+                              disabled={autoIgnored}
+                              aria-label={`Include ${tx.description}`}
+                              onChange={() => toggleExcludeRow(tx.rowIndex)}
+                            />
+                          </td>
+                          <td class="cf-num">{tx.dateRaw}</td>
+                          <td>{tx.description.slice(0, 36)}</td>
+                          <td>{tx.matchedBucketLabel}</td>
+                          <td class="cf-num" style={{ textAlign: 'right' }}>
+                            {formatMoney(tx.amountCents, currency, locale, { showSign: true })}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
         </div>
       )}
     </ModalDialog>

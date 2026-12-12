@@ -90,10 +90,29 @@ async function main() {
       if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
     });
 
+    // 0. Static Landing Page at `/` (Desktop 1360 & Mobile 390)
     await page.goto(url, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="landing-open-cta"]');
+    {
+      const file = path.join(OUT_DIR, 'landing-1360.png');
+      await page.screenshot({ path: file, fullPage: true });
+      captured.push(path.relative(process.cwd(), file));
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(80);
+    {
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 2) throw new Error(`[landing-390] Horizontal overflow: ${overflow}px`);
+      const file = path.join(OUT_DIR, 'landing-390.png');
+      await page.screenshot({ path: file, fullPage: true });
+      captured.push(path.relative(process.cwd(), file));
+    }
+
+    // 1. Workspace `/app/` Desktop 1360x860 across all 3 themes
+    await page.setViewportSize({ width: 1360, height: 860 });
+    await page.goto(`${url}/app/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="sankey-chart"]');
 
-    // 1. Desktop 1360x860 across all 3 themes
     for (const theme of ['midnight-slate', 'paper-light', 'high-contrast']) {
       await page.evaluate((t) => {
         localStorage.setItem('cf_sandbox_theme_v1', t);
@@ -142,7 +161,7 @@ async function main() {
       }
     }
 
-    // 4. Laptop 1024x768 & Tablet 768x1024
+    // 4. Laptop 1024x768 (including Numbers slide-over) & Tablet 768x1024
     for (const [label, vp] of [
       ['laptop-1024', { width: 1024, height: 768 }],
       ['tablet-768', { width: 768, height: 1024 }],
@@ -154,6 +173,16 @@ async function main() {
       await page.screenshot({ path: file, fullPage: true });
       captured.push(path.relative(process.cwd(), file));
     }
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.click('[data-testid="toggle-numbers-btn"]');
+    await page.waitForSelector('[data-testid="close-numbers-btn"]');
+    {
+      const file = path.join(OUT_DIR, 'laptop-1024-numbers.png');
+      await page.screenshot({ path: file });
+      captured.push(path.relative(process.cwd(), file));
+    }
+    await page.click('[data-testid="close-numbers-btn"]');
 
     // 5. Mobile 390x844 across all 3 tabs + Settings popover
     await page.setViewportSize({ width: 390, height: 844 });

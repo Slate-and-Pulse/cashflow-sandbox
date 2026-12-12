@@ -17,7 +17,7 @@ test('Free cap LimitDialog (no dead disabled buttons), Polar mock activation, AE
     const page = await context.newPage();
     const { pageErrors } = trackNetworkAndErrors(page, origin);
 
-    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.goto(`${url}/app/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="sankey-chart"]');
 
     // 1. Free cap on Compare Scenario (1/1) stays clickable and opens LimitDialog
@@ -68,8 +68,10 @@ test('Free cap LimitDialog (no dead disabled buttons), Polar mock activation, AE
     // 4. Set distinctive numbers so we can verify both Vault round-trip & Redacted HTML stripping
     await page.click('[data-testid="toggle-numbers-btn"]');
     await page.locator('[data-testid="input-starting-cash"]').fill('41923');
-    const firstIncomeAmount = page.locator('[data-testid="numbers-editor"] input[aria-label*="monthly amount"]').first();
+    const firstIncomeAmount = page.locator('[data-testid="income-amount-inc_primary"]');
     await firstIncomeAmount.fill('7341');
+    await firstIncomeAmount.blur();
+    await page.click('[data-testid="close-numbers-btn"]');
     await page.waitForTimeout(150);
 
     // 5. AES-256-GCM encrypted vault export, wrong-password error, and valid restore

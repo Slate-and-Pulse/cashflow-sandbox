@@ -14,7 +14,7 @@ test('Core flows: presets, bucket edits, live sliders, debounced Undo/Redo, relo
     const page = await context.newPage();
     const { externalRequests, pageErrors } = trackNetworkAndErrors(page, origin);
 
-    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.goto(`${url}/app/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="sankey-chart"]');
 
     // 1. Live slider drag updates Sankey income KPI immediately
@@ -43,11 +43,27 @@ test('Core flows: presets, bucket edits, live sliders, debounced Undo/Redo, relo
       raisedIncome
     );
 
-    // 2. Typing inside Numbers editor activates Undo immediately during debounce window!
+    // 2. Typing decimals & clearing inside MoneyInput works smoothly without snapping, and activates Undo
     await page.click('[data-testid="toggle-numbers-btn"]');
     await page.waitForSelector('[data-testid="input-starting-cash"]');
-    await page.locator('[data-testid="input-starting-cash"]').fill('25000');
-    // Immediately check hasPendingEdit & enabled Undo button (before 600ms)
+    const cashInput = page.locator('[data-testid="input-starting-cash"]');
+    await cashInput.click();
+    await cashInput.fill('');
+    assert.equal(await cashInput.inputValue(), '', 'Clearing MoneyInput must allow empty draft while typing');
+    await cashInput.type('25000.50');
+    assert.equal(await cashInput.inputValue(), '25000.50', 'Typing decimals must preserve the decimal point');
+    await cashInput.blur();
+    assert.equal(await page.evaluate(() => window.__CF__.getDoc().startingCashCents), 2500050);
+
+    // Click-to-rename workspace in HeaderBar
+    await page.click('[data-testid="close-numbers-btn"]');
+    await page.click('[data-testid="workspace-name-pill"]');
+    await page.fill('[data-testid="workspace-rename-input"]', 'Family 2027 Plan');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => window.__CF__.getDoc().name), 'Family 2027 Plan');
+
+    // Re-open Numbers drawer and check Undo enabled
+    await page.click('[data-testid="toggle-numbers-btn"]');
     const undoEnabledDuringDebounce = await page.evaluate(() => {
       const btn = document.querySelector('[data-testid="undo-btn"]');
       return Boolean(btn && !btn.hasAttribute('disabled'));
@@ -65,16 +81,19 @@ test('Core flows: presets, bucket edits, live sliders, debounced Undo/Redo, relo
     const reloadedBucketCount = await page.evaluate(() => window.__CF__.getDoc().buckets.length);
     assert.equal(reloadedBucketCount, afterBucketCount);
 
-    // 3. Switch to Single preset (creates 2nd saved workspace), then delete active workspace without autosave resurrection
+    // 3. Switch to Single preset (creates 2nd saved workspace), then delete with 2-step confirmation
     await page.click('[data-testid="open-settings-btn"]');
     await page.click('[data-testid="preset-single"]');
     await page.waitForTimeout(150);
     const singleDocId = await page.evaluate(() => window.__CF__.getDoc().id);
     assert.equal(singleDocId, 'doc_single');
 
-    // Delete active workspace doc_single
+    // Delete active workspace doc_single (requires 2-step confirmation)
     await page.click('[data-testid="open-settings-btn"]');
     await page.click('[data-testid="delete-workspace-doc_single"]');
+    // First click only opens inline confirm - workspace must still exist!
+    assert.equal(await page.evaluate(() => window.__CF__.getDoc().id), 'doc_single');
+    await page.click('[data-testid="confirm-delete-workspace-doc_single"]');
     await page.waitForTimeout(150);
 
     // Reload and verify doc_single was NOT resurrected by autosave!

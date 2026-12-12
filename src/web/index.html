@@ -1,20 +1,27 @@
 <!doctype html>
-<html lang="en" data-theme="midnight-slate">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Cashflow Sandbox - 100% Offline Personal Cashflow & Runway Planner</title>
+    <title>Cashflow Sandbox - See Where Your Money Goes, 100% Offline</title>
     <meta
       name="description"
-      content="Visualize monthly cashflow with an interactive Sankey diagram and model multi-year what-if runway scenarios 100% offline. Zero bank logins, zero cloud accounts, zero AI touching your numbers."
+      content="Map your monthly cashflow and test big life decisions offline. Zero bank logins, zero accounts, zero cloud uploads. Free to use, optional $29 one-time Pro upgrade."
     />
     <meta name="theme-color" content="#0f172a" />
     <meta name="color-scheme" content="dark light" />
-    <link rel="canonical" href="https://cashflowsandbox.app/" />
+    <link rel="canonical" href="https://cashflowsandbox.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://cashflowsandbox.com/" />
+    <meta property="og:title" content="Cashflow Sandbox - Private Offline Cashflow & Runway Planner" />
+    <meta
+      property="og:description"
+      content="See where your money goes and test raises, moves, or a career break in two minutes - 100% offline with zero bank logins."
+    />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest?v=__APP_VERSION__" />
-    <link rel="stylesheet" href="./app.css?v=__APP_VERSION__" />
+    <link rel="stylesheet" href="./landing.css?v=__APP_VERSION__" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -22,9 +29,9 @@
         "name": "Cashflow Sandbox",
         "applicationCategory": "FinanceApplication",
         "operatingSystem": "Web, Windows, macOS, Linux, iOS, Android",
-        "url": "https://cashflowsandbox.app",
+        "url": "https://cashflowsandbox.com/",
         "softwareVersion": "__APP_VERSION__",
-        "description": "100% offline personal cashflow Sankey visualizer and interactive what-if runway planner by Slate & Pulse. Zero bank logins, zero cloud storage, and optional single-file HTML snapshots.",
+        "description": "100% offline personal cashflow visualizer and interactive what-if runway planner by Slate & Pulse. Zero bank logins, zero accounts, and optional shareable offline snapshots.",
         "offers": [
           {
             "@type": "Offer",
@@ -42,30 +49,243 @@
         "publisher": {
           "@type": "Organization",
           "name": "Slate & Pulse",
-          "url": "https://cashflowsandbox.app"
+          "url": "https://slateandpulse.com/"
         }
       }
     </script>
   </head>
   <body>
-    <div id="app">
-      <main class="static-fallback">
-        <h1>Cashflow Sandbox</h1>
-        <p>
-          A 100% offline personal cashflow visualizer and interactive "what-if" runway planner by
-          <strong>Slate &amp; Pulse</strong>. Map monthly income to essentials, debt payoff, savings,
-          and discretionary spending with a live SVG Sankey diagram and multi-year runway simulator.
-        </p>
-        <p>
-          <strong>Strict Financial Privacy:</strong> Zero bank logins, zero cloud accounts, zero
-          telemetry, and zero AI reading your numbers. All budgets, CSV imports, and optional
-          AES-256-GCM encrypted backups stay strictly on your device.
-        </p>
-        <p>
-          <a href="./privacy.html">Read the offline privacy guarantee</a>
-        </p>
+    <div class="lp-wrap">
+      <header class="lp-header" data-testid="landing-header">
+        <a href="./" class="lp-brand">
+          <img src="./favicon-32.png" alt="" width="26" height="26" />
+          <span>Cashflow Sandbox</span>
+        </a>
+        <nav class="lp-nav" aria-label="Primary">
+          <a href="#how-it-works" class="lp-nav-link lp-hide-sm">How It Works</a>
+          <a href="#pricing" class="lp-nav-link lp-hide-sm">Pricing</a>
+          <a href="./privacy.html" class="lp-nav-link lp-hide-sm">Privacy</a>
+          <a href="./app/" class="lp-btn lp-btn-primary lp-btn-sm" data-testid="landing-open-nav">
+            Open Sandbox
+          </a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="lp-hero" aria-label="Overview">
+          <div class="lp-hero-copy">
+            <span class="lp-eyebrow">100% Offline · Zero Bank Logins · Free to Start</span>
+            <h1>See where your money goes, and test big decisions before you make them.</h1>
+            <p class="lp-lead">
+              Map your monthly take-home pay in two minutes, slide through a rent change, pay shift,
+              or four-month career break, and see how long your savings hold up - without linking a
+              bank account or uploading a single number.
+            </p>
+            <div class="lp-hero-actions">
+              <a href="./app/" class="lp-btn lp-btn-primary lp-btn-lg" data-testid="landing-open-cta">
+                Open Sandbox (Free)
+              </a>
+              <button
+                type="button"
+                class="lp-btn lp-btn-secondary lp-btn-lg"
+                data-install-trigger="1"
+                data-testid="landing-install-btn"
+              >
+                Install Free App
+              </button>
+            </div>
+            <p class="lp-install-note">
+              Installs straight from this page in ~5 seconds - no app store, no account, free, works
+              offline.
+            </p>
+          </div>
+
+          <div class="lp-preview-card" aria-hidden="true">
+            <div class="lp-preview-top">
+              <span class="lp-preview-title">Sample Household</span>
+              <span class="lp-preview-badge">Works 100% Offline</span>
+            </div>
+            <div class="lp-preview-kpis">
+              <div>
+                <small>Monthly Inflow</small>
+                <strong class="lp-num">$7,000</strong>
+              </div>
+              <div>
+                <small>Leftover</small>
+                <strong class="lp-num lp-ok">+$980</strong>
+              </div>
+              <div>
+                <small>Savings Rate</small>
+                <strong class="lp-num">38.3%</strong>
+              </div>
+            </div>
+            <svg viewBox="-16 0 436 170" class="lp-preview-svg" role="presentation">
+              <path d="M 90 22 C 155 22, 155 22, 210 22 L 210 118 C 155 118, 155 118, 90 118 Z" fill="#60a5fa" fill-opacity="0.38" />
+              <path d="M 90 128 C 155 128, 155 120, 210 120 L 210 148 C 155 148, 155 156, 90 156 Z" fill="#60a5fa" fill-opacity="0.38" />
+              <path d="M 222 22 C 275 22, 275 18, 330 18 L 330 62 C 275 62, 275 66, 222 66 Z" fill="#818cf8" fill-opacity="0.45" />
+              <path d="M 222 68 C 275 68, 275 72, 330 72 L 330 100 C 275 100, 275 96, 222 96 Z" fill="#34d399" fill-opacity="0.42" />
+              <path d="M 222 98 C 275 98, 275 110, 330 110 L 330 134 C 275 134, 275 122, 222 122 Z" fill="#22c55e" fill-opacity="0.45" />
+              <path d="M 222 124 C 275 124, 275 142, 330 142 L 330 158 C 275 158, 275 148, 222 148 Z" fill="#fb923c" fill-opacity="0.52" />
+              <rect x="78" y="22" width="12" height="96" rx="4" fill="#60a5fa" />
+              <rect x="78" y="128" width="12" height="28" rx="4" fill="#60a5fa" />
+              <rect x="210" y="22" width="12" height="126" rx="4" fill="#cbd5e1" />
+              <rect x="330" y="18" width="12" height="44" rx="4" fill="#818cf8" />
+              <rect x="330" y="72" width="12" height="28" rx="4" fill="#34d399" />
+              <rect x="330" y="110" width="12" height="24" rx="4" fill="#22c55e" />
+              <rect x="330" y="142" width="12" height="16" rx="4" fill="#fb923c" />
+              <text x="70" y="74" text-anchor="end" class="lp-svg-txt">Take-Home Pay</text>
+              <text x="70" y="146" text-anchor="end" class="lp-svg-txt">Side Income</text>
+              <text x="350" y="44" class="lp-svg-txt">Housing</text>
+              <text x="350" y="90" class="lp-svg-txt">Living</text>
+              <text x="350" y="126" class="lp-svg-txt">Savings</text>
+              <text x="350" y="154" class="lp-svg-txt">Leftover</text>
+            </svg>
+            <div class="lp-preview-foot">
+              <span>Career break: Oct '27 - Jan '28</span>
+              <strong class="lp-ok">Reaches safety target Apr '27</strong>
+            </div>
+          </div>
+        </section>
+
+        <section id="how-it-works" class="lp-section">
+          <div class="lp-section-head">
+            <h2>Built for calm money clarity, not spreadsheet upkeep</h2>
+            <p>
+              Skip bank logins and fragile formulas. Answer real life questions in a few minutes and
+              close the tab with peace of mind.
+            </p>
+          </div>
+          <div class="lp-grid-3">
+            <article class="lp-card">
+              <h3>See your whole month at a glance</h3>
+              <p>
+                Enter rough take-home pay and your main spending buckets. Biweekly paychecks and
+                yearly insurance bills split into monthly amounts automatically.
+              </p>
+            </article>
+            <article class="lp-card">
+              <h3>Test "what if" before committing</h3>
+              <p>
+                Drag simple sliders for rent changes, income shifts, or a sabbatical and see when
+                your savings dip or recover across real calendar dates.
+              </p>
+            </article>
+            <article class="lp-card">
+              <h3>Talk money with your partner, not a cloud</h3>
+              <p>
+                Save a self-contained offline file and send it via AirDrop or Signal so you can
+                explore scenarios together - or strip out exact amounts and share percentages only.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="lp-section lp-trust-band" aria-label="Privacy guarantee">
+          <div>
+            <h2>Your finances stay on your device. Period.</h2>
+            <p>
+              Cashflow Sandbox never asks for bank passwords, never creates a cloud account, and
+              never sends your numbers to an AI or analytics server. You can turn on Airplane Mode
+              and keep planning without missing a beat.
+            </p>
+          </div>
+          <a href="./privacy.html" class="lp-btn lp-btn-secondary">Read Privacy Guarantee</a>
+        </section>
+
+        <section id="pricing" class="lp-section">
+          <div class="lp-section-head">
+            <h2>Free forever for everyday planning. Pay once if you want more.</h2>
+            <p>No monthly subscriptions, no trials that expire, and no account required.</p>
+          </div>
+          <div class="lp-grid-2">
+            <article class="lp-card lp-price-card">
+              <div class="lp-price-head">
+                <h3>Free</h3>
+                <strong class="lp-price lp-num">$0</strong>
+              </div>
+              <p class="lp-muted">Everything you need to map your cashflow and stress-test a decision.</p>
+              <ul class="lp-list">
+                <li>Live monthly cashflow diagram &amp; 3-year runway chart</li>
+                <li>Weekly, biweekly, monthly, quarterly, and yearly items</li>
+                <li>Up to 2 life events on your timeline</li>
+                <li>CSV statement preview (first 60 rows) &amp; portable backups</li>
+                <li>PNG &amp; SVG chart downloads + interactive preview snapshot</li>
+              </ul>
+              <a href="./app/" class="lp-btn lp-btn-primary">Open Sandbox Free</a>
+            </article>
+
+            <article class="lp-card lp-price-card lp-price-card--pro">
+              <div class="lp-price-head">
+                <h3>Pro</h3>
+                <strong class="lp-price lp-num">$29 <small>once</small></strong>
+              </div>
+              <p class="lp-muted">Pay once, own forever. Works offline on up to 5 devices.</p>
+              <ul class="lp-list">
+                <li>Compare unlimited what-if plans side by side up to 10 years</li>
+                <li>Unlimited life events + real renewal-month lump-sum bill dips</li>
+                <li>Unlimited local bank/card CSV imports + saved merchant rules</li>
+                <li>Password-locked backup vaults for safe drive or USB storage</li>
+                <li>Clean shareable snapshots &amp; Percentages-Only privacy mode</li>
+              </ul>
+              <a href="./app/" class="lp-btn lp-btn-secondary">Try Free First, Upgrade Inside</a>
+            </article>
+          </div>
+        </section>
+
+        <section class="lp-section">
+          <details class="lp-tech-details">
+            <summary>For Technical Verification &amp; Developers</summary>
+            <div class="lp-tech-body">
+              <p>
+                Cashflow Sandbox is a static offline web app built by <strong>Slate &amp; Pulse</strong>.
+                Open DevTools (Network tab) inside <a href="./app/">/app/</a> while editing income,
+                dragging sliders, importing CSVs, or locking a backup to verify zero outbound
+                requests.
+              </p>
+              <ul>
+                <li>Local storage: browser IndexedDB + localStorage reconciliation, portable <code>.cashflow</code> JSON (<a href="./schema-v1.json">schema-v1.json</a>).</li>
+                <li>Locked vaults: native Web Crypto (<code>PBKDF2-SHA256</code> 600k iterations + <code>AES-256-GCM</code>).</li>
+                <li>Offline snapshots: self-contained HTML with strict <code>default-src 'none'</code> CSP and true basis-point stripping in Percentages-Only mode.</li>
+                <li>AI &amp; agent summary: <a href="./llms.txt">/llms.txt</a> | Security: <a href="./.well-known/security.txt">security.txt</a>.</li>
+              </ul>
+            </div>
+          </details>
+        </section>
       </main>
+
+      <footer class="lp-footer">
+        <span>Crafted by <strong>Slate &amp; Pulse</strong> - visual thinking tools for real clarity.</span>
+        <div class="lp-footer-links">
+          <a href="./app/">Open Workspace</a>
+          <a href="./privacy.html">Privacy</a>
+          <a href="./llms.txt">llms.txt</a>
+        </div>
+      </footer>
     </div>
-    <script src="./web.js?v=__APP_VERSION__" defer></script>
+
+    <dialog id="cf-install-dialog" class="lp-dialog" aria-labelledby="cf-install-title" closedby="any">
+      <div class="lp-dialog-head">
+        <h2 id="cf-install-title">Install Cashflow Sandbox</h2>
+        <button type="button" class="lp-icon-close" data-install-close="1" aria-label="Close">×</button>
+      </div>
+      <p class="lp-muted">
+        Installs straight from this page in ~5 seconds - no app store, no account, free, works
+        offline.
+      </p>
+      <ol id="cf-install-ios-steps" class="lp-list" hidden>
+        <li>Tap the <strong>Share</strong> button in Safari.</li>
+        <li>Choose <strong>Add to Home Screen</strong> (or <strong>Add to Dock</strong> on macOS).</li>
+      </ol>
+      <ol id="cf-install-generic-steps" class="lp-list">
+        <li>Click the <strong>Install</strong> icon in your browser address bar (or open Browser Menu &rarr; Save and Share &rarr; Install).</li>
+        <li>Once installed, Cashflow Sandbox opens straight into your offline workspace.</li>
+      </ol>
+      <div class="lp-dialog-actions">
+        <button type="button" class="lp-btn lp-btn-secondary" data-install-close="1">Close</button>
+        <a href="./app/" class="lp-btn lp-btn-primary">Open in Browser Instead</a>
+      </div>
+    </dialog>
+
+    <script src="./landingInstall.js?v=__APP_VERSION__" defer></script>
   </body>
 </html>

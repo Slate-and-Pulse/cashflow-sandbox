@@ -2,6 +2,15 @@
 
 All notable changes to **Cashflow Sandbox** are documented in this file.
 
+## [0.2.0] - 2026-12-12
+
+### Added
+- **Option A Storefront (`/` + `/app/`):** Static plain-HTML landing page at `/` (`src/web/index.html`, `landing.css`, `landingInstall.js`) with inline cashflow preview, direct browser install prompt, and collapsible technical verification section, paired with the workspace at `/app/` and `start_url: "./app/"` in `manifest.webmanifest`.
+- **Human-Friendly Editing (V2.1):** Dedicated `MoneyInput` component preserving live drafts while typing decimals or clearing fields; income pay schedules (`Weekly`, `Every 2 wks`, `Monthly`, `Quarterly`, `Annual`); right-hand slide-over `Your Numbers` drawer below `1440px` with explicit Close button and backdrop/Escape dismiss; click-to-rename workspace in the header; and two-step inline confirmation before deleting saved workspaces.
+- **Financial Clarity, Calendar Dates & Mobile Charts (V2.2):** Baseline/Active inflation and cash-yield parity, optional Cash Savings Yield (APY) inside collapsible Forecast Assumptions, accumulated locked-savings readout, clear safety-target status (`Reaches safety target` vs `Dips below target`), explicit direction toggles + `Ongoing` + `Pause locked retirement` options in `LifeEventDialog`, real calendar month labels across events and `RunwayChart`, target-bucket hint under the Housing slider, and a readable mobile `Breakdown | Diagram` flow view below `640px`.
+- **Real-World Local CSV Importer (V2.3):** Elapsed-day month-span calculation (preventing 30-day split-month statements from halving averages) with manual period override, automatic bank metadata preamble header skipping, built-in transfer/credit-card autopay ignore rules, editable/deletable rules list, collapsible per-row transaction review with exclude checkboxes, and a 60-row Free preview.
+- **Slate & Pulse Brand Copy, Install UX & Release Tooling (V2.4):** Plain-language customer copy across all dialogs and `/privacy.html`, decluttered first-visit Pro badges, calm top-bar and slim mobile Install prompts, Housing slider and event deltas in `snapshotMain.tsx`, plus `scripts/mint-license.mjs` and `scripts/test-polar.mjs`.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added

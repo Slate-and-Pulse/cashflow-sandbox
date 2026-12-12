@@ -65,7 +65,7 @@ export function ProLicenseDialog({
     <ModalDialog
       open={open}
       title="Cashflow Sandbox Pro"
-      subtitle="$29 one-time purchase via Polar. No subscription, 5 activations, works offline forever."
+      subtitle="Pay once ($29), own forever. No subscriptions, up to 5 devices, works offline."
       onClose={onClose}
       error={error}
       testId="pro-license-dialog"
@@ -83,7 +83,7 @@ export function ProLicenseDialog({
                 Pro License Active
               </h3>
               <p class="cf-muted-note">
-                Source: <strong>{license.source}</strong>
+                Status: <strong>Unlocked on this device</strong>
                 {license.keyPreview ? ` (${license.keyPreview})` : ''}
               </p>
             </div>
@@ -93,7 +93,7 @@ export function ProLicenseDialog({
               data-testid="deactivate-license-btn"
               onClick={handleDeactivate}
             >
-              Deactivate
+              Remove License
             </button>
           </div>
         </div>
@@ -101,11 +101,11 @@ export function ProLicenseDialog({
         <div class="cf-vault-box">
           <h3 class="cf-subheading">What Pro Unlocks</h3>
           <ul class="cf-feature-list">
-            <li>Unlimited side-by-side What-If scenarios and up to 10-year runway horizon</li>
-            <li>Unlimited Life Events plus lump-sum annual/quarterly bill hit simulation</li>
-            <li>Unlimited local bank/card CSV rows plus saved keyword categorization rules</li>
-            <li>AES-256-GCM password-encrypted .cashflow.enc local vault backups</li>
-            <li>Clean Single-File Interactive HTML Money Snapshots (Normal &amp; Percentages-Only)</li>
+            <li>Compare unlimited what-if plans side by side across up to 10 years</li>
+            <li>Unlimited life events plus yearly and quarterly lump-sum bill hits</li>
+            <li>Import full-year bank or card CSV statements and save custom category rules</li>
+            <li>Password-locked backup files you can safely keep on any drive or USB</li>
+            <li>Clean shareable offline snapshots, plus Percentages-Only mode for sharing without real amounts</li>
           </ul>
           <a
             href={POLAR_CHECKOUT_URL}
@@ -121,12 +121,10 @@ export function ProLicenseDialog({
       {/* License Key Activation */}
       <div class="cf-vault-box">
         <label for="pro-key-input" class="cf-subheading">
-          Activate License Key
+          Already Have a License Key?
         </label>
         <p class="cf-muted-note">
-          Enter your Polar key (<code>CFS-...</code>) or offline signed key (<code>CFS1....</code>).
-          Only the key and Slate &amp; Pulse org ID are sent when validating via Polar; zero financial
-          numbers ever leave your device.
+          Paste your key below to unlock Pro on this device. Your financial numbers never leave your browser.
         </p>
         <div class="cf-item-row">
           <input
@@ -152,9 +150,19 @@ export function ProLicenseDialog({
             data-testid="validate-license-btn"
             onClick={() => void handleValidate()}
           >
-            {busy ? 'Checking...' : 'Validate'}
+            {busy ? 'Checking...' : 'Activate'}
           </button>
         </div>
+        <details class="cf-assumptions" style={{ marginTop: '6px' }}>
+          <summary class="cf-assumptions__summary">
+            <span>How license verification works</span>
+          </summary>
+          <p class="cf-micro-note" style={{ marginTop: '8px' }}>
+            Standard keys (<code>CFS-...</code>) check once against our license server sending only
+            the key and store ID, then cache locally for permanent offline use. Signed offline keys
+            (<code>CFS1....</code>) verify locally with zero network requests.
+          </p>
+        </details>
       </div>
 
       {/* Strictly localhost / ?preview=1 staging toggle */}

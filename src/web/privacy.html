@@ -6,7 +6,7 @@
     <title>Privacy Guarantee - Cashflow Sandbox</title>
     <meta
       name="description"
-      content="Cashflow Sandbox runs 100% offline in your browser. Zero bank logins, zero cloud storage, zero analytics, and zero AI reading your finances."
+      content="Cashflow Sandbox runs 100% offline on your device. Zero bank logins, zero cloud storage, zero analytics, and zero AI reading your finances."
     />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <style>
@@ -69,7 +69,23 @@
         border-radius: 4px;
         color: var(--ink);
       }
-      .back { margin-top: 28px; display: inline-block; }
+      details {
+        margin-top: 24px;
+        padding: 14px 16px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .back-row {
+        margin-top: 28px;
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
     </style>
   </head>
   <body>
@@ -77,48 +93,59 @@
       <div class="badge">Verifiable Offline Isolation</div>
       <h1>Cashflow Sandbox Privacy Guarantee</h1>
       <p>
-        <strong>Cashflow Sandbox</strong> (by <strong>Slate &amp; Pulse</strong>) is designed so
-        that your personal financial numbers never leave your device.
+        <strong>Cashflow Sandbox</strong> (by <strong>Slate &amp; Pulse</strong>) is built so your
+        personal financial numbers never leave your device.
       </p>
 
-      <h2>1. Zero Bank Logins &amp; Zero Cloud Storage</h2>
+      <h2>1. Zero Bank Logins &amp; Zero Cloud Accounts</h2>
       <ul>
-        <li>We do not integrate Plaid, Yodlee, Open Banking aggregators, or any account-linking SDK.</li>
-        <li>We do not run a backend database for user budgets, CSV files, or runway scenarios.</li>
-        <li>Your data is stored exclusively inside your browser's local storage (<code>IndexedDB</code> and <code>localStorage</code>).</li>
+        <li>We never ask for bank passwords or connect to bank-linking services.</li>
+        <li>There is no account signup and no cloud database holding your budget, bank CSV files, or scenarios.</li>
+        <li>Everything you enter stays saved only on your own device.</li>
       </ul>
 
-      <h2>2. Zero Analytics, Telemetry, or Cloud AI</h2>
+      <h2>2. Zero Analytics, Tracking, or Cloud AI</h2>
       <ul>
-        <li>Zero tracking scripts, zero analytics pixels, zero error-reporting beacons, and zero third-party CDNs or web fonts.</li>
-        <li>No AI model ever sees your income, bills, savings, or imported CSV statements.</li>
-        <li>You can verify this yourself at any time by opening browser DevTools (Network tab) or switching your device to Airplane Mode.</li>
+        <li>No analytics scripts, no tracking pixels, no error-reporting beacons, and no third-party fonts.</li>
+        <li>No AI model ever sees your income, spending buckets, savings, or imported statements.</li>
+        <li>You can switch your device to Airplane Mode and keep planning without interruption.</li>
       </ul>
 
       <h2>3. The Only Optional Network Request</h2>
       <p>
-        If you purchase a one-time Pro license and click <strong>Validate License</strong>, your
-        browser sends a single HTTPS request to Polar (<code>https://api.polar.sh/v1/customer-portal/license-keys/validate</code>)
-        containing only your license key and Slate &amp; Pulse organization ID. No financial data,
-        categories, or balances are ever transmitted. Offline signed <code>CFS1.</code> keys verify
-        locally with zero network calls.
+        If you choose to purchase a one-time Pro license and activate a license key, your browser
+        makes a single check sending only the license key and store ID to confirm it is valid. None
+        of your financial numbers, categories, or balances are ever sent. Once activated, Pro stays
+        unlocked offline.
       </p>
 
-      <h2>4. Local Encrypted Backups &amp; Redacted Exports</h2>
+      <h2>4. Locked Backups &amp; Percentages-Only Sharing</h2>
       <ul>
         <li>
-          Optional <code>.cashflow.enc</code> vault backups encrypt your budget in-browser using
-          native Web Crypto (<code>PBKDF2-SHA256</code> + <code>AES-256-GCM</code>). Your passphrase
-          is never saved anywhere.
+          Optional password-locked backup files (<code>.cashflow.enc</code>) encrypt your data right
+          on your device. Your passphrase is never stored anywhere and cannot be recovered if lost.
         </li>
         <li>
-          Single-File Interactive HTML Snapshots embed a strict
-          <code>Content-Security-Policy: default-src 'none'</code> header and include a
-          <strong>Percentages-Only</strong> mode that strips raw currency amounts before export.
+          Optional Percentages-Only snapshots remove all raw currency amounts before creating the
+          file, so you can share budget ratios safely without revealing your salary or savings.
         </li>
       </ul>
 
-      <a class="back" href="./">&larr; Back to Cashflow Sandbox</a>
+      <details>
+        <summary>Technical Verification &amp; Developer Details</summary>
+        <ul>
+          <li>Verify zero outbound requests at any time using your browser DevTools Network tab inside <code>/app/</code>.</li>
+          <li>Local persistence uses browser <code>IndexedDB</code> and <code>localStorage</code> with portable <code>.cashflow</code> JSON (<a href="./schema-v1.json">schema-v1.json</a>).</li>
+          <li>Locked <code>.cashflow.enc</code> vaults use native Web Crypto (<code>PBKDF2-SHA256</code> 600,000 iterations + <code>AES-256-GCM</code> with random salt and IV).</li>
+          <li>Single-File Interactive HTML Snapshots embed a strict <code>Content-Security-Policy: default-src 'none'</code> header.</li>
+          <li>Online license activation posts only <code>key</code> and <code>organization_id</code> to <code>https://api.polar.sh/v1/customer-portal/license-keys/validate</code>. Signed offline <code>CFS1.</code> Ed25519 keys verify locally with zero network calls.</li>
+        </ul>
+      </details>
+
+      <div class="back-row">
+        <a href="./app/">Open Workspace &rarr;</a>
+        <a href="./">&larr; Back to Overview</a>
+      </div>
     </main>
   </body>
 </html>

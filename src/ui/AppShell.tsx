@@ -6,7 +6,10 @@ import {
   type LicenseState,
   loadLicenseState,
 } from '../core/license';
-import { computeSankeyLayout } from '../core/moneyMath';
+import {
+  computeSankeyLayout,
+  findPrimaryHousingBucketLabel,
+} from '../core/moneyMath';
 import {
   canPromptInstall,
   isStandaloneMode,
@@ -74,6 +77,8 @@ export interface AppShellProps {
   initialActiveDoc: CashflowDocument;
 }
 
+const LS_INSTALL_STRIP_DISMISSED = 'cf_sandbox_install_strip_dismissed_v1';
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
@@ -85,6 +90,11 @@ function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
+function getAssetPrefix(): string {
+  if (typeof window === 'undefined') return './';
+  return window.location.pathname.startsWith('/app') ? '../' : './';
+}
+
 export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) {
   const [documents, setDocuments] = useState<CashflowDocument[]>(initialDocuments);
   const [doc, setDoc] = useState<CashflowDocument>(initialActiveDoc);
@@ -93,6 +103,13 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   const [sampleBannerDismissed, setBannerDismissed] = useState<boolean>(() =>
     isSampleBannerDismissed()
   );
+  const [installStripDismissed, setInstallStripDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LS_INSTALL_STRIP_DISMISSED) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const [numbersOpen, setNumbersOpen] = useState(false);
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
@@ -103,6 +120,8 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   const [editingEvent, setEditingEvent] = useState<LifeEvent | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [installReady, setInstallReady] = useState<boolean>(() => !isStandaloneMode());
+
+  const assetPrefix = useMemo(() => getAssetPrefix(), []);
 
   const undoRef = useRef<UndoHistoryManager<CashflowDocument>>(
     new UndoHistoryManager<CashflowDocument>()
@@ -159,7 +178,6 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
       } else if (mode === 'debounced') {
         undoRef.current.recordDebounced(prev, () => setHistoryTick((n) => n + 1));
       }
-      // Persist synchronously to localStorage before paint so immediate reloads never lose state
       const nextDocs = writeWorkspaceDocumentSync(next, docsRef.current);
       docsRef.current = nextDocs;
       docRef.current = next;
@@ -197,6 +215,10 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && numbersOpen && !isEditableTarget(e.target)) {
+        setNumbersOpen(false);
+        return;
+      }
       if (isEditableTarget(e.target)) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z') {
@@ -212,11 +234,15 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleUndo, handleRedo]);
+  }, [handleUndo, handleRedo, numbersOpen]);
 
   const activeScenario = useMemo(() => getActiveScenario(doc), [doc]);
+  const housingBucketLabel = useMemo(
+    () => findPrimaryHousingBucketLabel(doc.buckets),
+    [doc.buckets]
+  );
   const sankeyLayout = useMemo(
-    () => computeSankeyLayout(doc, activeScenario, 760, 340),
+    () => computeSankeyLayout(doc, activeScenario, 800, 340),
     [doc, activeScenario]
   );
   const runwaySim = useMemo(() => {
@@ -276,6 +302,11 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     }
     setHistoryTick((n) => n + 1);
     showToast(`Loaded "${fresh.name}"`);
+  };
+
+  const handleRenameDoc = (nextName: string) => {
+    applyDocChange((prev) => ({ ...prev, name: nextName, isSample: false }), 'discrete');
+    showToast(`Renamed workspace to "${nextName}"`);
   };
 
   const handleSelectDoc = (docId: string) => {
@@ -356,15 +387,18 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
         mode === 'replace' && estimatedMonthlyIncomeCents > 0
           ? [{ id: createId('inc'), label: 'Imported Monthly Income', monthlyCents: estimatedMonthlyIncomeCents }]
           : prev.incomes;
+      const nextName =
+        mode === 'replace' && prev.isSample ? 'My Cashflow' : prev.name;
       return {
         ...prev,
+        name: nextName,
         isSample: false,
         incomes,
         buckets,
         csvRules: rulesToSave ?? prev.csvRules,
       };
     }, 'discrete');
-    showToast(`Applied ${nextBuckets.length} buckets from local CSV`);
+    showToast(`Applied ${nextBuckets.length} buckets from CSV`);
   };
 
   const handleImportDocument = (imported: CashflowDocument) => {
@@ -377,6 +411,15 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
     setDoc(next);
     setHistoryTick((n) => n + 1);
     showToast(`Restored "${imported.name}"`);
+  };
+
+  const dismissInstallStrip = () => {
+    setInstallStripDismissed(true);
+    try {
+      localStorage.setItem(LS_INSTALL_STRIP_DISMISSED, '1');
+    } catch {
+      // ignore
+    }
   };
 
   return (
@@ -392,8 +435,10 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
         documents={documents}
         activeDocId={doc.id}
         showInstallAction={installReady}
+        assetPrefix={assetPrefix}
         onUndo={handleUndo}
         onRedo={handleRedo}
+        onRenameDoc={handleRenameDoc}
         onToggleNumbers={() => setNumbersOpen((v) => !v)}
         onOpenCsv={() => setActiveModal('csv')}
         onOpenVault={() => setActiveModal('vault')}
@@ -416,7 +461,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
       {doc.isSample && !sampleBannerDismissed && (
         <div class="cf-sample-bar" data-testid="sample-banner">
           <span>
-            <strong>Sample household:</strong> edit freely, switch preset, or{' '}
+            <strong>Sample household:</strong> edit any number, switch presets, or{' '}
             <button type="button" class="cf-link-btn" onClick={() => handleLoadPreset('blank')}>
               Start Blank
             </button>
@@ -426,6 +471,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
             <button
               type="button"
               class="cf-btn cf-btn--ghost cf-btn--xs"
+              data-testid="enter-my-numbers-btn"
               onClick={() => {
                 setNumbersOpen(true);
                 setMobileTab('numbers');
@@ -523,19 +569,19 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
                   Runway Only
                 </button>
               </div>
-              <span class="cf-offline-pill" title="Zero bank logins, zero analytics, zero cloud sync">
-                100% Offline
+              <span class="cf-offline-pill" title="Zero bank logins, zero accounts, zero cloud uploads">
+                Works 100% Offline
               </span>
             </div>
 
             <section
               class={`cf-card cf-chart-card${stageFocus === 'runway' ? ' cf-desktop-hidden' : ''}${mobileTab !== 'flow' ? ' cf-mobile-hidden' : ''}`}
-              aria-label="Monthly Cashflow Sankey"
+              aria-label="Monthly Cashflow Flow"
             >
               <div class="cf-card__header">
                 <div>
-                  <h2 class="cf-card__title">Monthly Cashflow Flow</h2>
-                  <p class="cf-card__sub">Inflow to core buckets ({activeScenario.name})</p>
+                  <h2 class="cf-card__title">Monthly Cashflow</h2>
+                  <p class="cf-card__sub">Where your take-home pay goes ({activeScenario.name})</p>
                 </div>
                 <button
                   type="button"
@@ -573,7 +619,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
                 <div>
                   <h2 class="cf-card__title">What-If Cash Runway</h2>
                   <p class="cf-card__sub">
-                    {activeScenario.horizonMonths}-month liquid balance vs. baseline
+                    {activeScenario.horizonMonths}-month liquid balance vs. current plan
                   </p>
                 </div>
               </div>
@@ -589,6 +635,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
           <aside class={`cf-dock${mobileTab === 'numbers' ? ' cf-mobile-hidden' : ''}`}>
             <SandboxSliders
               scenario={activeScenario}
+              housingBucketLabel={housingBucketLabel}
               currency={doc.currency}
               locale={doc.locale}
               isPro={license.isPro}
@@ -600,7 +647,13 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
               onPatchScenario={patchActiveScenario}
               onResetSliders={() =>
                 patchActiveScenario(
-                  { incomeDeltaPct: 0, spendDeltaPct: 0, housingDeltaCents: 0, annualInflationPct: 3 },
+                  {
+                    incomeDeltaPct: 0,
+                    spendDeltaPct: 0,
+                    housingDeltaCents: 0,
+                    annualInflationPct: 3,
+                    annualCashYieldPct: 0,
+                  },
                   true
                 )
               }
@@ -635,9 +688,20 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
             />
           </aside>
 
+          {/* Slide-over backdrop on desktop/laptop (<1440px) when Numbers drawer is open */}
+          {numbersOpen && (
+            <div
+              class="cf-drawer-backdrop"
+              data-testid="numbers-drawer-backdrop"
+              aria-hidden="true"
+              onClick={() => setNumbersOpen(false)}
+            />
+          )}
+
           <aside
             class={`cf-drawer${numbersOpen ? ' cf-drawer--open' : ''}${mobileTab !== 'numbers' ? ' cf-mobile-hidden' : ''}`}
-            aria-label="Numbers editor"
+            aria-label="Your Numbers editor"
+            data-testid="numbers-drawer"
           >
             <div class="cf-card cf-drawer__card">
               <NumbersEditor
@@ -647,10 +711,35 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
                   applyDocChange(fn, discrete ? 'discrete' : 'debounced')
                 }
                 onOpenCsvImport={() => setActiveModal('csv')}
+                onClose={() => setNumbersOpen(false)}
               />
             </div>
           </aside>
         </div>
+
+        {/* Slim mobile/tablet install strip (auto-hidden when installed or dismissed) */}
+        {installReady && !installStripDismissed && (
+          <div class="cf-install-strip cf-install-chrome" data-testid="mobile-install-strip">
+            <span>Install offline app in ~5 sec (free, no account)</span>
+            <div class="cf-install-strip__actions">
+              <button
+                type="button"
+                class="cf-btn cf-btn--secondary cf-btn--xs"
+                onClick={() => setActiveModal('install')}
+              >
+                Install
+              </button>
+              <button
+                type="button"
+                class="cf-icon-btn cf-icon-btn--sm"
+                aria-label="Dismiss install reminder"
+                onClick={dismissInstallStrip}
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
       </main>
 
       <LifeEventDialog
@@ -704,6 +793,7 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
 
       <GuideDialog
         open={activeModal === 'guide'}
+        assetPrefix={assetPrefix}
         onClose={() => setActiveModal(null)}
       />
 

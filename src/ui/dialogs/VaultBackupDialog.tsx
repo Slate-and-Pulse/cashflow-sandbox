@@ -64,7 +64,7 @@ export function VaultBackupDialog({
     setError(null);
     const json = serializeCanonical(doc);
     triggerDownload(`${slugify(doc.name)}.cashflow`, json, 'application/json');
-    setStatus('Exported plain .cashflow JSON backup.');
+    setStatus('Saved portable .cashflow backup to your device.');
   };
 
   const handleExportEncrypted = async () => {
@@ -81,7 +81,6 @@ export function VaultBackupDialog({
     setBusy(true);
     try {
       const json = serializeCanonical(doc);
-      // Production strength: 600,000 PBKDF2-SHA256 iterations
       const env = await encryptVault(json, passphrase, DEFAULT_PBKDF2_ITERATIONS);
       triggerDownload(
         `${slugify(doc.name)}.cashflow.enc`,
@@ -89,7 +88,7 @@ export function VaultBackupDialog({
         'application/json'
       );
       setPassphrase('');
-      setStatus('Encrypted .cashflow.enc vault downloaded. Passphrase was not stored.');
+      setStatus('Locked .cashflow.enc backup saved. Your passphrase is never stored.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Encryption failed.');
     } finally {
@@ -133,7 +132,7 @@ export function VaultBackupDialog({
       onImportDocument(imported);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to decrypt vault.');
+      setError(err instanceof Error ? err.message : 'Failed to unlock backup file.');
     } finally {
       setBusy(false);
     }
@@ -142,8 +141,8 @@ export function VaultBackupDialog({
   return (
     <ModalDialog
       open={open}
-      title="Local Backup & Encrypted Vault"
-      subtitle="Save portable files to disk or restore an existing .cashflow / .cashflow.enc vault."
+      title="Local Backup & Locked Vault"
+      subtitle="Save a portable copy to your computer or restore a previous backup."
       onClose={onClose}
       error={error}
       testId="vault-backup-dialog"
@@ -153,12 +152,12 @@ export function VaultBackupDialog({
         </button>
       }
     >
-      {/* Plain JSON Export (Free) */}
+      {/* Plain Backup (Free) */}
       <section class="cf-vault-box">
         <div class="cf-card__header" style={{ marginBottom: '6px' }}>
           <div>
-            <h3 class="cf-subheading">Plain JSON Backup (.cashflow)</h3>
-            <p class="cf-card__sub">Clean schema v1 file for local archiving or version control.</p>
+            <h3 class="cf-subheading">Portable Backup (.cashflow)</h3>
+            <p class="cf-card__sub">Save a clean copy of this workspace to your computer.</p>
           </div>
           <button
             type="button"
@@ -171,14 +170,14 @@ export function VaultBackupDialog({
         </div>
       </section>
 
-      {/* Encrypted Vault Export (Pro) */}
+      {/* Password-Locked Backup (Pro) */}
       <section class="cf-vault-box">
         <h3 class="cf-subheading">
-          Encrypted Vault (.cashflow.enc) {!isPro && <span class="cf-cap-pill">Pro</span>}
+          Password-Locked Vault (.cashflow.enc) {!isPro && <span class="cf-cap-pill">Pro</span>}
         </h3>
         <p class="cf-muted-note">
-          Uses native browser Web Crypto (PBKDF2-SHA256 + AES-256-GCM). Your passphrase is never
-          stored anywhere and cannot be recovered if lost.
+          Lock your backup with a password so you can safely keep a copy in iCloud, Google Drive, or
+          on a USB drive. Your password is never stored and cannot be recovered if lost.
         </p>
         <div class="cf-field">
           <label for="vault-pass-input">Vault Passphrase</label>
@@ -213,16 +212,25 @@ export function VaultBackupDialog({
             data-testid="export-encrypted-vault-btn"
             onClick={() => void handleExportEncrypted()}
           >
-            {busy ? 'Encrypting...' : 'Download Encrypted .cashflow.enc'}
+            {busy ? 'Locking...' : 'Download Locked .cashflow.enc'}
           </button>
         </div>
+        <details class="cf-assumptions" style={{ marginTop: '4px' }}>
+          <summary class="cf-assumptions__summary">
+            <span>Encryption details</span>
+          </summary>
+          <p class="cf-micro-note" style={{ marginTop: '6px' }}>
+            Encrypted locally in your browser using Web Crypto (<code>PBKDF2-SHA256</code> with
+            600,000 iterations + <code>AES-256-GCM</code> with a fresh salt and IV per file).
+          </p>
+        </details>
       </section>
 
       {/* Restore Section */}
       <section class="cf-vault-box">
         <h3 class="cf-subheading">Restore From File</h3>
         <p class="cf-muted-note">
-          Import either a plain <code>.cashflow</code> JSON file or an encrypted{' '}
+          Open either a standard <code>.cashflow</code> backup or a password-locked{' '}
           <code>.cashflow.enc</code> vault.
         </p>
         <div>
@@ -243,7 +251,7 @@ export function VaultBackupDialog({
         {pendingEncryptedRaw !== null && (
           <div class="cf-decrypt-box" data-testid="vault-decrypt-panel">
             <p class="cf-muted-note">
-              Encrypted vault detected: <strong>{pendingFileName}</strong>
+              Locked vault detected: <strong>{pendingFileName}</strong>
             </p>
             <input
               type="password"
@@ -268,7 +276,7 @@ export function VaultBackupDialog({
               data-testid="vault-decrypt-submit-btn"
               onClick={() => void handleDecryptRestore()}
             >
-              {busy ? 'Decrypting...' : 'Unlock & Restore Vault'}
+              {busy ? 'Unlocking...' : 'Unlock & Restore Vault'}
             </button>
           </div>
         )}

@@ -7,6 +7,7 @@ export interface ParsedCsvRaw {
   delimiter: CsvDelimiter;
   headers: string[];
   rows: string[][];
+  skippedPreambleRows: number;
 }
 
 export interface CsvColumnMapping {
@@ -25,7 +26,8 @@ export interface ParsedTransaction {
   description: string;
   amountCents: number; // positive = income/credit, negative = expense/debit
   matchedBucketLabel: string;
-  matchedGroup: BucketGroup | 'income';
+  matchedGroup: BucketGroup | 'income' | 'ignored';
+  excluded: boolean;
 }
 
 export interface CsvBucketSuggestion {
@@ -40,11 +42,17 @@ export interface CsvSummaryResult {
   processedRows: number;
   truncated: boolean;
   monthsDetected: number;
+  effectiveMonths: number;
+  spanDays: number;
+  ignoredCount: number;
   estimatedMonthlyIncomeCents: number;
   incomeTxCount: number;
   buckets: CsvBucketSuggestion[];
   transactions: ParsedTransaction[];
 }
+
+const HEADER_HINT_RE =
+  /date|data|datum|posted|time|desc|merchant|payee|memo|title|tytu|opis|amount|kwota|betrag|montant|debit|credit|outflow|inflow|balance|saldo/i;
 
 export function detectDelimiter(text: string): CsvDelimiter {
   const clean = text.replace(/^\uFEFF/, '');
@@ -52,7 +60,7 @@ export function detectDelimiter(text: string): CsvDelimiter {
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0)
-    .slice(0, 6);
+    .slice(0, 20);
 
   if (sampleLines.length === 0) return ',';
 
@@ -61,7 +69,7 @@ export function detectDelimiter(text: string): CsvDelimiter {
   let bestScore = -1;
 
   for (const delim of candidates) {
-    let counts: number[] = [];
+    const counts: number[] = [];
     for (const line of sampleLines) {
       let inQuotes = false;
       let count = 0;
@@ -77,13 +85,21 @@ export function detectDelimiter(text: string): CsvDelimiter {
           count++;
         }
       }
-      counts.push(count);
+      if (count > 0) counts.push(count);
     }
-    const nonZero = counts.filter((c) => c > 0);
-    if (nonZero.length === 0) continue;
-    const avg = nonZero.reduce((a, b) => a + b, 0) / nonZero.length;
-    const consistent = counts.every((c) => c === counts[0]);
-    const score = avg + (consistent ? 2 : 0);
+    if (counts.length === 0) continue;
+    // Measure modal frequency (robust even when preamble lines have fewer delimiters)
+    const freq = new Map<number, number>();
+    for (const c of counts) freq.set(c, (freq.get(c) ?? 0) + 1);
+    let modeCount = 0;
+    let modeVal = 0;
+    for (const [val, f] of freq.entries()) {
+      if (f > modeCount || (f === modeCount && val > modeVal)) {
+        modeCount = f;
+        modeVal = val;
+      }
+    }
+    const score = modeVal * 2 + modeCount;
     if (score > bestScore) {
       bestScore = score;
       best = delim;
@@ -93,9 +109,44 @@ export function detectDelimiter(text: string): CsvDelimiter {
   return best;
 }
 
+function findHeaderRowIndex(records: readonly string[][]): number {
+  if (records.length <= 1) return 0;
+  const maxScan = Math.min(records.length - 1, 15);
+
+  let bestIdx = 0;
+  let bestScore = -1;
+
+  for (let i = 0; i < maxScan; i++) {
+    const row = records[i]!;
+    const nextRow = records[i + 1];
+    const nonEmpty = row.filter((c) => c.trim().length > 0);
+    if (nonEmpty.length < 2) continue;
+
+    let score = 0;
+    // Header keywords
+    for (const cell of nonEmpty) {
+      if (HEADER_HINT_RE.test(cell)) score += 3;
+    }
+    // Same column count as following row
+    if (nextRow && nextRow.length === row.length && row.length >= 3) {
+      score += 2;
+    }
+    // Penalize rows that already look like numeric data
+    const hasNumericCell = nonEmpty.some((c) => /^-?[\d.,\s]+$/.test(c.trim()));
+    if (hasNumericCell) score -= 4;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestIdx = i;
+    }
+  }
+
+  return bestScore > 0 ? bestIdx : 0;
+}
+
 /**
  * 100% local RFC-4180 CSV parser supporting BOM, quoted commas/newlines,
- * escaped double quotes (""), and auto-detected delimiters.
+ * escaped double quotes (""), auto-detected delimiters, and bank metadata preambles.
  */
 export function parseCsvRaw(input: string, forcedDelimiter?: CsvDelimiter): ParsedCsvRaw {
   const text = input.replace(/^\uFEFF/, '');
@@ -146,12 +197,13 @@ export function parseCsvRaw(input: string, forcedDelimiter?: CsvDelimiter): Pars
   }
 
   if (records.length === 0) {
-    return { delimiter, headers: [], rows: [] };
+    return { delimiter, headers: [], rows: [], skippedPreambleRows: 0 };
   }
 
-  const headers = records[0]!;
-  const rows = records.slice(1);
-  return { delimiter, headers, rows };
+  const headerIdx = findHeaderRowIndex(records);
+  const headers = records[headerIdx]!;
+  const rows = records.slice(headerIdx + 1).filter((r) => r.length >= 2);
+  return { delimiter, headers, rows, skippedPreambleRows: headerIdx };
 }
 
 export function guessColumnMapping(headers: readonly string[]): CsvColumnMapping {
@@ -196,16 +248,22 @@ export function guessColumnMapping(headers: readonly string[]): CsvColumnMapping
   };
 }
 
-export function extractMonthKey(dateRaw: string): string | null {
+function parseDateParts(
+  dateRaw: string,
+  preferDmy: boolean
+): { year: number; month: number; day: number } | null {
   const s = dateRaw.trim();
   if (!s) return null;
 
   // YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
   const iso = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (iso) {
-    const yr = iso[1]!;
-    const mo = iso[2]!.padStart(2, '0');
-    return `${yr}-${mo}`;
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return { year, month, day };
+    }
   }
 
   // DD.MM.YYYY or DD/MM/YYYY or MM/DD/YYYY
@@ -213,43 +271,61 @@ export function extractMonthKey(dateRaw: string): string | null {
   if (dmy) {
     const p1 = Number(dmy[1]);
     const p2 = Number(dmy[2]);
-    let yr = Number(dmy[3]);
-    if (yr < 100) yr += 2000;
+    let year = Number(dmy[3]);
+    if (year < 100) year += 2000;
     let month: number;
+    let day: number;
     if (p1 > 12 && p2 <= 12) {
+      day = p1;
       month = p2;
     } else if (p2 > 12 && p1 <= 12) {
       month = p1;
+      day = p2;
+    } else if (s.includes('.') || preferDmy) {
+      day = p1;
+      month = p2;
     } else {
-      // Ambiguous: dot separator is typically EU (DD.MM.YYYY), slash US (MM/DD/YYYY)
-      month = s.includes('.') ? p2 : p1;
+      month = p1;
+      day = p2;
     }
-    if (month >= 1 && month <= 12) {
-      return `${yr}-${String(month).padStart(2, '0')}`;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return { year, month, day };
     }
   }
 
   return null;
 }
 
+export function extractMonthKey(dateRaw: string, preferDmy = false): string | null {
+  const parts = parseDateParts(dateRaw, preferDmy);
+  if (!parts) return null;
+  return `${parts.year}-${String(parts.month).padStart(2, '0')}`;
+}
+
 export function matchCsvRule(
   description: string,
   rules: readonly CsvRule[]
-): { label: string; group: BucketGroup } {
+): { label: string; group: BucketGroup; ignore: boolean } {
   const upper = description.toUpperCase();
   for (const rule of rules) {
     const pat = rule.pattern.trim().toUpperCase();
     if (pat && upper.includes(pat)) {
-      return { label: rule.bucketLabel, group: rule.group };
+      return {
+        label: rule.bucketLabel,
+        group: rule.group,
+        ignore: rule.action === 'ignore',
+      };
     }
   }
-  return { label: 'Uncategorized Living', group: 'living' };
+  return { label: 'Uncategorized Living', group: 'living', ignore: false };
 }
 
 export interface SummarizeCsvOptions {
   currency: CurrencyCode;
   signFlip: boolean;
   maxRows?: number;
+  overrideMonths?: number;
+  excludedRowIndices?: ReadonlySet<number>;
 }
 
 export function summarizeCsvTransactions(
@@ -265,7 +341,20 @@ export function summarizeCsvTransactions(
       : totalRows;
   const truncated = totalRows > limit;
 
+  // Detect whether slash dates in this file lean DMY (if any row has first number > 12)
+  let preferDmy = false;
+  for (let i = 0; i < limit; i++) {
+    const raw = (rows[i]?.[mapping.dateCol] ?? '').trim();
+    const m = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+    if (m && Number(m[1]) > 12) {
+      preferDmy = true;
+      break;
+    }
+  }
+
   const transactions: ParsedTransaction[] = [];
+  let minDateMs = Infinity;
+  let maxDateMs = -Infinity;
   const monthSet = new Set<string>();
 
   for (let i = 0; i < limit; i++) {
@@ -295,10 +384,30 @@ export function summarizeCsvTransactions(
       amountCents = -amountCents;
     }
 
-    const monthKey = extractMonthKey(dateRaw);
+    const parts = parseDateParts(dateRaw, preferDmy);
+    const monthKey = parts ? `${parts.year}-${String(parts.month).padStart(2, '0')}` : null;
+    if (parts) {
+      const ms = Date.UTC(parts.year, parts.month - 1, parts.day);
+      if (ms < minDateMs) minDateMs = ms;
+      if (ms > maxDateMs) maxDateMs = ms;
+    }
     if (monthKey) monthSet.add(monthKey);
 
-    if (amountCents > 0) {
+    const matchedRule = matchCsvRule(description, rules);
+    const manuallyExcluded = Boolean(options.excludedRowIndices?.has(i));
+
+    if (matchedRule.ignore) {
+      transactions.push({
+        rowIndex: i,
+        dateRaw,
+        monthKey,
+        description,
+        amountCents,
+        matchedBucketLabel: matchedRule.label || 'Transfer (Ignored)',
+        matchedGroup: 'ignored',
+        excluded: true,
+      });
+    } else if (amountCents > 0) {
       transactions.push({
         rowIndex: i,
         dateRaw,
@@ -307,31 +416,51 @@ export function summarizeCsvTransactions(
         amountCents,
         matchedBucketLabel: 'Imported Income',
         matchedGroup: 'income',
+        excluded: manuallyExcluded,
       });
     } else {
-      const matched = matchCsvRule(description, rules);
       transactions.push({
         rowIndex: i,
         dateRaw,
         monthKey,
         description,
         amountCents,
-        matchedBucketLabel: matched.label,
-        matchedGroup: matched.group,
+        matchedBucketLabel: matchedRule.label,
+        matchedGroup: matchedRule.group,
+        excluded: manuallyExcluded,
       });
     }
   }
 
-  const monthsDetected = Math.max(1, monthSet.size);
+  let spanDays = 0;
+  let monthsDetected = 1;
+  if (Number.isFinite(minDateMs) && Number.isFinite(maxDateMs) && maxDateMs >= minDateMs) {
+    spanDays = Math.round((maxDateMs - minDateMs) / 86_400_000) + 1;
+    // Elapsed calendar days prevent a 30-day export crossing a month boundary (e.g. Jan 15 - Feb 14)
+    // from falsely dividing monthly averages in half.
+    monthsDetected = Math.max(1, Math.round(spanDays / 30.4375));
+  } else {
+    monthsDetected = Math.max(1, monthSet.size);
+  }
+
+  const effectiveMonths =
+    typeof options.overrideMonths === 'number' && options.overrideMonths >= 1
+      ? Math.round(options.overrideMonths)
+      : monthsDetected;
 
   let totalIncomeCents = 0;
   let incomeTxCount = 0;
+  let ignoredCount = 0;
   const bucketMap = new Map<
     string,
     { label: string; group: BucketGroup; totalCents: number; txCount: number }
   >();
 
   for (const tx of transactions) {
+    if (tx.excluded || tx.matchedGroup === 'ignored') {
+      ignoredCount++;
+      continue;
+    }
     if (tx.matchedGroup === 'income') {
       totalIncomeCents += tx.amountCents;
       incomeTxCount++;
@@ -357,7 +486,7 @@ export function summarizeCsvTransactions(
     .map((b) => ({
       label: b.label,
       group: b.group,
-      monthlyCents: Math.round(b.totalCents / monthsDetected),
+      monthlyCents: Math.round(b.totalCents / effectiveMonths),
       txCount: b.txCount,
     }))
     .sort((a, b) => b.monthlyCents - a.monthlyCents);
@@ -367,7 +496,10 @@ export function summarizeCsvTransactions(
     processedRows: limit,
     truncated,
     monthsDetected,
-    estimatedMonthlyIncomeCents: Math.round(totalIncomeCents / monthsDetected),
+    effectiveMonths,
+    spanDays,
+    ignoredCount,
+    estimatedMonthlyIncomeCents: Math.round(totalIncomeCents / effectiveMonths),
     incomeTxCount,
     buckets,
     transactions,

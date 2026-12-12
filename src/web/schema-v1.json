@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cashflowsandbox.app/schema-v1.json",
+  "$id": "https://cashflowsandbox.com/schema-v1.json",
   "title": "Cashflow Sandbox Document v1",
   "type": "object",
   "required": [
@@ -35,7 +35,9 @@
         "properties": {
           "id": { "type": "string" },
           "label": { "type": "string" },
-          "monthlyCents": { "type": "integer", "minimum": 0 }
+          "monthlyCents": { "type": "integer", "minimum": 0 },
+          "cadence": { "enum": ["weekly", "biweekly", "monthly", "quarterly", "annual"] },
+          "amountCents": { "type": "integer", "minimum": 0 }
         }
       }
     },

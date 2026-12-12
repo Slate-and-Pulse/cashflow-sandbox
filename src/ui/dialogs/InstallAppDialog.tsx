@@ -17,9 +17,9 @@ export function InstallAppDialog({ open, onClose }: InstallAppDialogProps) {
   const handleInstall = async () => {
     const outcome = await triggerInstallPrompt();
     if (outcome === 'accepted') {
-      setResultMsg('Installation started. Cashflow Sandbox will open as a standalone offline app.');
+      setResultMsg('Installing now. Cashflow Sandbox will open straight to your workspace, even offline.');
     } else if (outcome === 'dismissed') {
-      setResultMsg('Install prompt dismissed. You can install anytime from your browser menu.');
+      setResultMsg('Install dismissed. You can install anytime from your browser menu.');
     } else {
       setResultMsg('Use your browser address bar or Share menu to install this app.');
     }
@@ -30,7 +30,7 @@ export function InstallAppDialog({ open, onClose }: InstallAppDialogProps) {
       open={open}
       size="sm"
       title="Install Offline App"
-      subtitle="Run Cashflow Sandbox directly from your dock or home screen, even in Airplane Mode."
+      subtitle="Installs straight from this page in ~5 seconds - no app store, no account, free, works offline."
       onClose={onClose}
       testId="install-app-dialog"
       footer={
@@ -44,15 +44,15 @@ export function InstallAppDialog({ open, onClose }: InstallAppDialogProps) {
               class="cf-btn cf-btn--primary"
               onClick={() => void handleInstall()}
             >
-              Install Now
+              Install Free App
             </button>
           )}
         </>
       }
     >
       <p class="cf-muted-note">
-        Cashflow Sandbox is a self-contained Progressive Web App (PWA). Once installed, every chart,
-        slider, CSV parser, and vault tool works offline with zero network calls.
+        Once added to your dock or home screen, Cashflow Sandbox opens directly into your workspace
+        and works in Airplane Mode with your numbers staying strictly on this device.
       </p>
       {!promptAvailable && (
         <ul class="cf-feature-list">

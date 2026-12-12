@@ -1,9 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import {
-  formatMoney,
-  minorUnitsToInputString,
-  parseMoneyInputToCents,
-} from '../../core/currencies';
+import { formatMoney } from '../../core/currencies';
 import { cadenceToMonthlyCents } from '../../core/moneyMath';
 import {
   BUCKET_GROUP_LABELS,
@@ -17,12 +13,14 @@ import {
   createId,
   type IncomeItem,
 } from '../../core/schema';
+import { MoneyInput } from '../components/MoneyInput';
 
 export interface NumbersEditorProps {
   doc: CashflowDocument;
   focusedItemId?: string | null;
   onUpdateDoc: (updater: (prev: CashflowDocument) => CashflowDocument, discrete?: boolean) => void;
   onOpenCsvImport: () => void;
+  onClose?: () => void;
 }
 
 const MONTH_NAMES = [
@@ -42,6 +40,7 @@ export function NumbersEditor({
   focusedItemId,
   onUpdateDoc,
   onOpenCsvImport,
+  onClose,
 }: NumbersEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -60,7 +59,29 @@ export function NumbersEditor({
     onUpdateDoc((prev) => ({
       ...prev,
       isSample: false,
-      incomes: prev.incomes.map((inc) => (inc.id === id ? { ...inc, ...patch } : inc)),
+      incomes: prev.incomes.map((inc) => {
+        if (inc.id !== id) return inc;
+        const nextCadence: Cadence = patch.cadence ?? inc.cadence ?? 'monthly';
+        const nextRaw =
+          patch.amountCents !== undefined
+            ? patch.amountCents
+            : patch.monthlyCents !== undefined && nextCadence === 'monthly'
+              ? patch.monthlyCents
+              : inc.cadence && inc.cadence !== 'monthly'
+                ? (inc.amountCents ?? inc.monthlyCents)
+                : inc.monthlyCents;
+        const normalizedMonthly = cadenceToMonthlyCents(nextRaw, nextCadence);
+        const merged: IncomeItem = {
+          id: inc.id,
+          label: patch.label ?? inc.label,
+          monthlyCents: normalizedMonthly,
+        };
+        if (nextCadence !== 'monthly') {
+          merged.cadence = nextCadence;
+          merged.amountCents = nextRaw;
+        }
+        return merged;
+      }),
     }));
   };
 
@@ -135,16 +156,32 @@ export function NumbersEditor({
       <div class="cf-numbers-editor__top">
         <div>
           <h2 class="cf-card__title">Your Numbers</h2>
-          <p class="cf-card__sub">Ballpark net amounts. Annual &amp; quarterly bills auto-normalize.</p>
+          <p class="cf-card__sub">
+            Rough take-home numbers work great. Yearly and quarterly bills split into monthly amounts automatically.
+          </p>
         </div>
-        <button
-          type="button"
-          class="cf-btn cf-btn--secondary cf-btn--sm"
-          onClick={onOpenCsvImport}
-          data-testid="numbers-import-csv-btn"
-        >
-          Import CSV
-        </button>
+        <div class="cf-numbers-editor__actions">
+          <button
+            type="button"
+            class="cf-btn cf-btn--secondary cf-btn--sm"
+            onClick={onOpenCsvImport}
+            data-testid="numbers-import-csv-btn"
+          >
+            Import CSV
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              class="cf-icon-btn cf-desktop-only"
+              aria-label="Close Your Numbers"
+              title="Close Your Numbers (Esc)"
+              data-testid="close-numbers-btn"
+              onClick={onClose}
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Cash Buffer & Emergency Target */}
@@ -153,26 +190,17 @@ export function NumbersEditor({
         <div class="cf-field-grid">
           <label class="cf-field">
             <span>Starting Liquid Cash ({doc.currency})</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              class="cf-input cf-num"
-              data-testid="input-starting-cash"
-              value={minorUnitsToInputString(doc.startingCashCents, doc.currency)}
-              onKeyDown={handleImeSafeEnter}
-              onInput={(e) => {
-                const parsed = parseMoneyInputToCents(
-                  (e.currentTarget as HTMLInputElement).value,
-                  doc.currency
-                );
-                if (parsed !== null && parsed >= 0) {
-                  onUpdateDoc((prev) => ({
-                    ...prev,
-                    isSample: false,
-                    startingCashCents: parsed,
-                  }));
-                }
-              }}
+            <MoneyInput
+              valueCents={doc.startingCashCents}
+              currency={doc.currency}
+              testId="input-starting-cash"
+              onChangeCents={(nextCents) =>
+                onUpdateDoc((prev) => ({
+                  ...prev,
+                  isSample: false,
+                  startingCashCents: nextCents,
+                }))
+              }
             />
           </label>
           <label class="cf-field">
@@ -203,7 +231,7 @@ export function NumbersEditor({
       {/* Income Streams */}
       <section class="cf-editor-group">
         <div class="cf-editor-group__head">
-          <h3 class="cf-subheading">Monthly Net Income</h3>
+          <h3 class="cf-subheading">Take-Home Income</h3>
           <button
             type="button"
             class="cf-btn cf-btn--secondary cf-btn--sm"
@@ -215,45 +243,84 @@ export function NumbersEditor({
         </div>
 
         <div class="cf-item-stack">
-          {doc.incomes.map((inc) => (
-            <div key={inc.id} class="cf-item-row" data-item-id={inc.id}>
-              <input
-                type="text"
-                class="cf-input cf-item-row__label"
-                aria-label="Income label"
-                value={inc.label}
-                onKeyDown={handleImeSafeEnter}
-                onInput={(e) =>
-                  updateIncome(inc.id, { label: (e.currentTarget as HTMLInputElement).value })
-                }
-              />
-              <input
-                type="text"
-                inputMode="decimal"
-                class="cf-input cf-input--amount cf-num"
-                aria-label={`${inc.label} monthly amount`}
-                value={minorUnitsToInputString(inc.monthlyCents, doc.currency)}
-                onKeyDown={handleImeSafeEnter}
-                onInput={(e) => {
-                  const parsed = parseMoneyInputToCents(
-                    (e.currentTarget as HTMLInputElement).value,
-                    doc.currency
-                  );
-                  if (parsed !== null && parsed >= 0) {
-                    updateIncome(inc.id, { monthlyCents: parsed });
-                  }
-                }}
-              />
-              <button
-                type="button"
-                class="cf-icon-btn cf-icon-btn--danger"
-                aria-label={`Remove ${inc.label}`}
-                onClick={() => deleteIncome(inc.id)}
+          {doc.incomes.map((inc) => {
+            const incCadence: Cadence = inc.cadence ?? 'monthly';
+            const rawAmountCents =
+              incCadence !== 'monthly' ? (inc.amountCents ?? inc.monthlyCents) : inc.monthlyCents;
+            return (
+              <div
+                key={inc.id}
+                class="cf-bucket-card cf-bucket-card--income"
+                data-item-id={inc.id}
+                data-testid={`income-row-${inc.id}`}
               >
-                ×
-              </button>
-            </div>
-          ))}
+                <div class="cf-bucket-card__top">
+                  <input
+                    type="text"
+                    class="cf-input cf-item-row__label"
+                    aria-label="Income label"
+                    value={inc.label}
+                    onKeyDown={handleImeSafeEnter}
+                    onInput={(e) =>
+                      updateIncome(inc.id, { label: (e.currentTarget as HTMLInputElement).value })
+                    }
+                  />
+                  <button
+                    type="button"
+                    class="cf-icon-btn cf-icon-btn--danger"
+                    aria-label={`Remove ${inc.label}`}
+                    onClick={() => deleteIncome(inc.id)}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div class="cf-income-card__controls">
+                  <select
+                    class="cf-select"
+                    aria-label={`${inc.label} pay schedule`}
+                    data-testid={`income-cadence-${inc.id}`}
+                    value={incCadence}
+                    onChange={(e) =>
+                      updateIncome(inc.id, {
+                        cadence: (e.currentTarget as HTMLSelectElement).value as Cadence,
+                        amountCents: rawAmountCents,
+                      })
+                    }
+                  >
+                    {CADENCES.map((c) => (
+                      <option key={c} value={c}>
+                        {CADENCE_LABELS[c]}
+                      </option>
+                    ))}
+                  </select>
+
+                  <MoneyInput
+                    valueCents={rawAmountCents}
+                    currency={doc.currency}
+                    className="cf-input cf-input--amount cf-num"
+                    ariaLabel={`${inc.label} amount`}
+                    testId={`income-amount-${inc.id}`}
+                    onChangeCents={(nextCents) =>
+                      updateIncome(inc.id, {
+                        cadence: incCadence,
+                        amountCents: nextCents,
+                        monthlyCents: cadenceToMonthlyCents(nextCents, incCadence),
+                      })
+                    }
+                  />
+                </div>
+
+                {incCadence !== 'monthly' && (
+                  <div class="cf-bucket-card__meta">
+                    <span class="cf-muted-tag cf-num">
+                      = {formatMoney(inc.monthlyCents, doc.currency, doc.locale)}/mo
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -340,22 +407,13 @@ export function NumbersEditor({
                     ))}
                   </select>
 
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    class="cf-input cf-input--amount cf-num"
-                    aria-label={`${bkt.label} amount`}
-                    value={minorUnitsToInputString(bkt.amountCents, doc.currency)}
-                    onKeyDown={handleImeSafeEnter}
-                    onInput={(e) => {
-                      const parsed = parseMoneyInputToCents(
-                        (e.currentTarget as HTMLInputElement).value,
-                        doc.currency
-                      );
-                      if (parsed !== null && parsed >= 0) {
-                        updateBucket(bkt.id, { amountCents: parsed });
-                      }
-                    }}
+                  <MoneyInput
+                    valueCents={bkt.amountCents}
+                    currency={doc.currency}
+                    className="cf-input cf-input--amount cf-num"
+                    ariaLabel={`${bkt.label} amount`}
+                    testId={`bucket-amount-${bkt.id}`}
+                    onChangeCents={(nextCents) => updateBucket(bkt.id, { amountCents: nextCents })}
                   />
                 </div>
 

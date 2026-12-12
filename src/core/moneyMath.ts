@@ -70,6 +70,11 @@ export function findPrimaryHousingBucketIndex(buckets: readonly BucketItem[]): n
   return buckets.findIndex((b) => b.group === 'essentials');
 }
 
+export function findPrimaryHousingBucketLabel(buckets: readonly BucketItem[]): string {
+  const idx = findPrimaryHousingBucketIndex(buckets);
+  return idx !== -1 ? buckets[idx]!.label : 'Housing Adjustment';
+}
+
 export function computeMonthlySummary(
   doc: CashflowDocument,
   scenario?: Pick<Scenario, 'incomeDeltaPct' | 'spendDeltaPct' | 'housingDeltaCents'>
@@ -291,7 +296,7 @@ function makeRibbonPath(
 export function computeSankeyLayout(
   doc: CashflowDocument,
   scenario?: Pick<Scenario, 'incomeDeltaPct' | 'spendDeltaPct' | 'housingDeltaCents'>,
-  width = 760,
+  width = 800,
   height = 360
 ): SankeyLayout {
   const summary = computeMonthlySummary(doc, scenario);
@@ -381,8 +386,8 @@ export function computeSankeyLayout(
   const nodeW = 14;
   const padTop = 30;
   const padBot = 26;
-  const leftMargin = 168;
-  const rightMargin = 192;
+  const leftMargin = 182;
+  const rightMargin = 216;
   const xLeft = leftMargin;
   const xRight = Math.max(xLeft + 220, width - rightMargin - nodeW);
   const xMid = Math.round((xLeft + xRight) / 2);

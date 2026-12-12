@@ -192,6 +192,7 @@ function walkFiles(dir, exts) {
   const webJsPath = path.join(DIST_WEB, 'web.js');
   const snapJsPath = path.join(DIST_WEB, 'snapshot.js');
   const indexPath = path.join(DIST_WEB, 'index.html');
+  const appIndexPath = path.join(DIST_WEB, 'app', 'index.html');
   const swPath = path.join(DIST_WEB, 'sw.js');
 
   if (!fs.existsSync(webJsPath) || !fs.existsSync(snapJsPath)) {
@@ -213,21 +214,41 @@ function walkFiles(dir, exts) {
     }
   }
 
-  if (fs.existsSync(indexPath) && fs.existsSync(swPath)) {
+  if (fs.existsSync(indexPath) && fs.existsSync(appIndexPath) && fs.existsSync(swPath)) {
     const idxHtml = fs.readFileSync(indexPath, 'utf8');
+    const appHtml = fs.readFileSync(appIndexPath, 'utf8');
     const swJs = fs.readFileSync(swPath, 'utf8');
     const vStr = `?v=${pkg.version}`;
-    if (idxHtml.includes(`app.css${vStr}`) && idxHtml.includes(`web.js${vStr}`) && swJs.includes(pkg.version)) {
-      pass('Version parity', `v${pkg.version} stamped in index.html & sw.js`);
+    if (
+      idxHtml.includes(`landing.css${vStr}`) &&
+      appHtml.includes(`app.css${vStr}`) &&
+      appHtml.includes(`web.js${vStr}`) &&
+      swJs.includes(pkg.version)
+    ) {
+      pass('Version parity', `v${pkg.version} stamped in index.html, app/index.html & sw.js`);
     } else {
-      fail('Version parity', `Version ${pkg.version} not stamped in dist/web/index.html or sw.js`);
+      fail('Version parity', `Version ${pkg.version} not stamped in dist/web/ HTML or sw.js`);
+    }
+    // Raw-HTML AI discovery check: landing page must contain visible pricing & offline guarantee without JS
+    if (
+      idxHtml.includes('$29') &&
+      idxHtml.includes('100% Offline') &&
+      idxHtml.includes('./app/') &&
+      !idxHtml.includes('via Polar')
+    ) {
+      pass('Landing raw-HTML copy gate', 'Plain-HTML outcomes, privacy & pricing verified without vendor jargon');
+    } else {
+      fail('Landing raw-HTML copy gate', 'dist/web/index.html missing plain-HTML outcomes/pricing or contains vendor jargon');
     }
   } else {
-    fail('Version parity', 'dist/web/index.html or sw.js missing');
+    fail('Version parity', 'dist/web/index.html, app/index.html, or sw.js missing');
   }
 
   const requiredAssets = [
     'index.html',
+    'landing.css',
+    'landingInstall.js',
+    path.join('app', 'index.html'),
     'app.css',
     'web.js',
     'snapshot.js',
@@ -253,11 +274,17 @@ function walkFiles(dir, exts) {
     fail('Trust, PWA & SEO assets', `Missing: ${missingAssets.join(', ')}`);
   }
 
-  // Ensure CNAME is NOT prematurely emitted
-  if (fs.existsSync(path.join(DIST_WEB, 'CNAME'))) {
-    fail('Domain CNAME guard', 'CNAME must be omitted until domain registration is confirmed');
+  // Ensure CNAME is emitted with confirmed custom domain
+  const cnamePath = path.join(DIST_WEB, 'CNAME');
+  if (!fs.existsSync(cnamePath)) {
+    fail('Domain CNAME guard', 'dist/web/CNAME is missing');
   } else {
-    pass('Domain CNAME guard', 'CNAME omitted as planned');
+    const cnameVal = fs.readFileSync(cnamePath, 'utf8').trim();
+    if (cnameVal === 'cashflowsandbox.com') {
+      pass('Domain CNAME guard', `CNAME set to ${cnameVal}`);
+    } else {
+      fail('Domain CNAME guard', `Expected cashflowsandbox.com in CNAME, got "${cnameVal}"`);
+    }
   }
 }
 

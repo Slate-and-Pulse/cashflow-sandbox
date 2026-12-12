@@ -2,10 +2,11 @@ import { ModalDialog } from '../components/ModalDialog';
 
 export interface GuideDialogProps {
   open: boolean;
+  assetPrefix?: string;
   onClose: () => void;
 }
 
-export function GuideDialog({ open, onClose }: GuideDialogProps) {
+export function GuideDialog({ open, assetPrefix = '../', onClose }: GuideDialogProps) {
   return (
     <ModalDialog
       open={open}
@@ -41,7 +42,7 @@ export function GuideDialog({ open, onClose }: GuideDialogProps) {
           <li>Observe <strong>zero outbound requests</strong>. You can even enable Airplane Mode.</li>
         </ol>
         <p class="cf-micro-note">
-          Read the full guarantee at <a href="./privacy.html" class="cf-link-btn">privacy.html</a>.
+          Read the full guarantee at <a href={`${assetPrefix}privacy.html`} class="cf-link-btn">privacy.html</a>.
         </p>
       </section>
     </ModalDialog>

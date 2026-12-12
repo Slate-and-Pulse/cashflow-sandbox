@@ -3,6 +3,10 @@ const CACHE_NAME = 'cashflow-sandbox-v__APP_VERSION__';
 const PRECACHE_URLS = [
   './',
   './index.html',
+  './landing.css',
+  './landingInstall.js',
+  './app/',
+  './app/index.html',
   './app.css',
   './web.js',
   './snapshot.js',
@@ -79,6 +83,10 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(req, { ignoreSearch: true });
         if (cached) return cached;
         if (req.mode === 'navigate') {
+          if (url.pathname === '/app' || url.pathname.startsWith('/app/')) {
+            const appFallback = await cache.match('./app/index.html', { ignoreSearch: true });
+            if (appFallback) return appFallback;
+          }
           const fallback = await cache.match('./index.html', { ignoreSearch: true });
           if (fallback) return fallback;
         }

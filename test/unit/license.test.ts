@@ -83,6 +83,6 @@ test('Offline Ed25519 CFS1. license key verifies 100% locally and rejects tamper
 test('isLocalPreviewAllowed permits localhost/127.0.0.1/?preview=1 and blocks production host', () => {
   assert.equal(isLocalPreviewAllowed({ hostname: 'localhost', search: '' }), true);
   assert.equal(isLocalPreviewAllowed({ hostname: '127.0.0.1', search: '' }), true);
-  assert.equal(isLocalPreviewAllowed({ hostname: 'cashflowsandbox.app', search: '?preview=1' }), true);
-  assert.equal(isLocalPreviewAllowed({ hostname: 'cashflowsandbox.app', search: '' }), false);
+  assert.equal(isLocalPreviewAllowed({ hostname: 'cashflowsandbox.com', search: '?preview=1' }), true);
+  assert.equal(isLocalPreviewAllowed({ hostname: 'cashflowsandbox.com', search: '' }), false);
 });

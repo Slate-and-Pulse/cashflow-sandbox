@@ -14,6 +14,7 @@ export interface RunwayPoint {
   incomeCents: number;
   expenseCents: number;
   lockedSavingsCents: number;
+  interestEarnedCents: number;
   oneTimeDeltaCents: number;
   netDeltaCents: number;
   activeEventIds: string[];
@@ -27,6 +28,10 @@ export interface RunwaySeries {
   minBalanceMonth: number;
   maxBalanceCents: number;
   endBalanceCents: number;
+  totalLockedSavingsCents: number;
+  startedBelowEmergency: boolean;
+  emergencyRecoveryMonth: number | null;
+  emergencyDropMonth: number | null;
   emergencyBreachMonth: number | null;
   zeroCashMonth: number | null;
 }
@@ -40,6 +45,28 @@ export interface RunwaySimulation {
   baseline: RunwaySeries;
   active: RunwaySeries;
   comparisons: RunwaySeries[];
+}
+
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/**
+ * Format a relative month offset (0 = Now, 1 = next month) as a concise calendar label
+ * like "Oct '27" (short) or "Oct 2027" (long).
+ */
+export function formatProjectionMonth(
+  offsetMonths: number,
+  options: { shortYear?: boolean; baseDate?: Date } = {}
+): string {
+  if (offsetMonths <= 0) return 'Now';
+  const base = options.baseDate ?? new Date();
+  const totalMonths = base.getFullYear() * 12 + base.getMonth() + Math.round(offsetMonths);
+  const year = Math.floor(totalMonths / 12);
+  const monthIdx = ((totalMonths % 12) + 12) % 12;
+  const mon = SHORT_MONTHS[monthIdx] ?? 'Jan';
+  return options.shortYear ? `${mon} '${String(year).slice(-2)}` : `${mon} ${year}`;
 }
 
 function isLumpSumHitMonth(
@@ -64,6 +91,11 @@ export function simulateScenarioSeries(
   const summary = computeMonthlySummary(doc, scenario);
   const emergencyTarget = computeMonthlySummary(doc).emergencyTargetCents;
   const housingIdx = findPrimaryHousingBucketIndex(doc.buckets);
+  const yieldPct =
+    typeof scenario.annualCashYieldPct === 'number' && Number.isFinite(scenario.annualCashYieldPct)
+      ? Math.max(0, Math.min(15, scenario.annualCashYieldPct))
+      : 0;
+  const monthlyYieldRate = yieldPct > 0 ? Math.pow(1 + yieldPct / 100, 1 / 12) - 1 : 0;
 
   const points: RunwayPoint[] = [
     {
@@ -72,6 +104,7 @@ export function simulateScenarioSeries(
       incomeCents: 0,
       expenseCents: 0,
       lockedSavingsCents: 0,
+      interestEarnedCents: 0,
       oneTimeDeltaCents: 0,
       netDeltaCents: 0,
       activeEventIds: [],
@@ -82,6 +115,11 @@ export function simulateScenarioSeries(
   let minBalanceCents = balance;
   let minBalanceMonth = 0;
   let maxBalanceCents = balance;
+  let totalLockedSavingsCents = 0;
+  const startedBelowEmergency = emergencyTarget > 0 && balance < emergencyTarget;
+  let hasReachedEmergency = !startedBelowEmergency;
+  let emergencyRecoveryMonth: number | null = null;
+  let emergencyDropMonth: number | null = null;
   let emergencyBreachMonth: number | null = null;
   let zeroCashMonth: number | null = null;
 
@@ -93,7 +131,8 @@ export function simulateScenarioSeries(
         ? Math.pow(1 + scenario.annualInflationPct / 100, (m - 1) / 12)
         : 1;
 
-    let monthIncome = summary.totalIncomeCents;
+    const baseMonthIncome = summary.totalIncomeCents;
+    let monthIncome = baseMonthIncome;
     let monthExpenses = 0;
     let monthLockedSavings = 0;
 
@@ -131,11 +170,12 @@ export function simulateScenarioSeries(
     }
 
     let oneTimeDelta = 0;
+    let pauseLockedForIncomeDrop = false;
     const activeEventIds: string[] = [];
 
     for (const evt of enabledEvents) {
       const start = Math.max(1, evt.startMonth);
-      const end = start + Math.max(1, evt.durationMonths) - 1;
+      const end = evt.ongoing ? horizon : start + Math.max(1, evt.durationMonths) - 1;
       if (m === start && evt.oneTimeDeltaCents !== 0) {
         oneTimeDelta += evt.oneTimeDeltaCents;
         activeEventIds.push(evt.id);
@@ -144,6 +184,9 @@ export function simulateScenarioSeries(
         if (evt.monthlyIncomeDeltaCents !== 0 || evt.monthlySpendDeltaCents !== 0) {
           monthIncome += evt.monthlyIncomeDeltaCents;
           monthExpenses += evt.monthlySpendDeltaCents;
+          if (evt.pauseLockedSavings && evt.monthlyIncomeDeltaCents < 0) {
+            pauseLockedForIncomeDrop = true;
+          }
           if (!activeEventIds.includes(evt.id)) activeEventIds.push(evt.id);
         }
       }
@@ -152,9 +195,18 @@ export function simulateScenarioSeries(
     monthIncome = Math.max(0, Math.round(monthIncome));
     monthExpenses = Math.max(0, Math.round(monthExpenses));
 
+    if (pauseLockedForIncomeDrop && monthLockedSavings > 0 && baseMonthIncome > 0) {
+      const ratio = Math.max(0, Math.min(1, monthIncome / baseMonthIncome));
+      monthLockedSavings = Math.round(monthLockedSavings * ratio);
+    }
+
+    const interestEarnedCents =
+      monthlyYieldRate > 0 && balance > 0 ? Math.round(balance * monthlyYieldRate) : 0;
+
     const netDeltaCents =
-      monthIncome - monthExpenses - monthLockedSavings + oneTimeDelta;
+      monthIncome - monthExpenses - monthLockedSavings + interestEarnedCents + oneTimeDelta;
     balance = balance + netDeltaCents;
+    totalLockedSavingsCents += monthLockedSavings;
 
     points.push({
       month: m,
@@ -162,6 +214,7 @@ export function simulateScenarioSeries(
       incomeCents: monthIncome,
       expenseCents: monthExpenses,
       lockedSavingsCents: monthLockedSavings,
+      interestEarnedCents,
       oneTimeDeltaCents: oneTimeDelta,
       netDeltaCents,
       activeEventIds,
@@ -174,8 +227,20 @@ export function simulateScenarioSeries(
     if (balance > maxBalanceCents) {
       maxBalanceCents = balance;
     }
-    if (emergencyBreachMonth === null && emergencyTarget > 0 && balance < emergencyTarget) {
-      emergencyBreachMonth = m;
+    if (emergencyTarget > 0) {
+      if (balance >= emergencyTarget) {
+        if (!hasReachedEmergency) {
+          hasReachedEmergency = true;
+          if (emergencyRecoveryMonth === null) emergencyRecoveryMonth = m;
+        }
+      } else {
+        if (emergencyBreachMonth === null) {
+          emergencyBreachMonth = m;
+        }
+        if (hasReachedEmergency && emergencyDropMonth === null) {
+          emergencyDropMonth = m;
+        }
+      }
     }
     if (zeroCashMonth === null && balance <= 0) {
       zeroCashMonth = m;
@@ -190,6 +255,10 @@ export function simulateScenarioSeries(
     minBalanceMonth,
     maxBalanceCents,
     endBalanceCents: balance,
+    totalLockedSavingsCents,
+    startedBelowEmergency,
+    emergencyRecoveryMonth,
+    emergencyDropMonth,
     emergencyBreachMonth,
     zeroCashMonth,
   };
@@ -203,14 +272,17 @@ export function simulateRunway(
   const baseSummary = computeMonthlySummary(doc);
   const horizonMonths = activeScenario.horizonMonths;
 
+  // Baseline matches the active scenario's inflation & cash yield assumptions so the gap
+  // isolates actual What-If slider changes and Life Events rather than phantom inflation drag.
   const baselineScenario: Scenario = {
     id: '__baseline__',
-    name: 'Baseline (Current Plan)',
+    name: 'Current Plan',
     horizonMonths,
     incomeDeltaPct: 0,
     spendDeltaPct: 0,
     housingDeltaCents: 0,
-    annualInflationPct: 0,
+    annualInflationPct: activeScenario.annualInflationPct,
+    annualCashYieldPct: activeScenario.annualCashYieldPct ?? 0,
     lumpSumBills: false,
     events: [],
   };

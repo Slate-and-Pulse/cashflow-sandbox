@@ -1,20 +1,21 @@
 # Cashflow Sandbox
 
-> 100% offline personal cashflow Sankey visualizer and interactive "what-if" runway planner by Slate & Pulse.
+> 100% offline personal cashflow visualizer and interactive "what-if" runway planner by Slate & Pulse.
 
-- URL: https://cashflowsandbox.app
-- Privacy: https://cashflowsandbox.app/privacy.html
-- File Schema: https://cashflowsandbox.app/schema-v1.json
+- Overview: https://cashflowsandbox.com/
+- Workspace: https://cashflowsandbox.com/app/
+- Privacy: https://cashflowsandbox.com/privacy.html
+- File Schema: https://cashflowsandbox.com/schema-v1.json
 
 ## Core Capabilities
-- Live SVG Sankey Cashflow Diagram (income sources -> core buckets -> monthly surplus or deficit bridge).
-- Interactive Multi-Year What-If Runway Planner with real-time sliders, inflation compounding, and timeline Life Events.
-- Exact integer minor-units (cents) math across USD, EUR, GBP, PLN, CAD, AUD, CHF, and JPY.
-- 100% local RFC-4180 bank/card CSV importer with auto-delimiter detection and editable keyword rules.
+- Live monthly cashflow Sankey diagram (with responsive mobile breakdown) mapping income streams to core spending/savings buckets and surplus/deficit.
+- Interactive multi-year What-If runway planner with real-time sliders, calendar month dates, inflation parity, optional cash yield (APY), ongoing or temporary Life Events, and locked-savings pause during career breaks.
+- Exact integer minor-units (cents) math across USD, EUR, GBP, PLN, CAD, AUD, CHF, and JPY, with weekly/biweekly/monthly/quarterly/annual cadences for both income and buckets.
+- 100% local RFC-4180 bank/card CSV importer with preamble header detection, elapsed-day month span, transfer/autopay ignore rules, and per-row transaction review.
 - Native Web Crypto (PBKDF2-SHA256 + AES-256-GCM) password-encrypted `.cashflow.enc` vault backups.
-- Single-File Interactive HTML Money Snapshots (offline `default-src 'none'` CSP, plus true data-stripping Percentages-Only privacy mode).
+- Single-File Interactive HTML Money Snapshots (offline `default-src 'none'` CSP, plus true basis-point data-stripping Percentages-Only privacy mode).
 
 ## Strict Privacy Model
 - Zero bank logins (no Plaid / Open Banking).
 - Zero cloud storage, zero analytics, zero telemetry, zero AI processing user finances.
-- One-time Pro purchase ($29 USD via Polar) with cached offline activation.
+- Free forever for everyday planning; optional $29 one-time Pro license with offline cached activation.

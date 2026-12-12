@@ -113,10 +113,12 @@ export async function loadSameOriginSnapshotAssets(): Promise<{
   css: string;
 }> {
   if (cachedAssets) return cachedAssets;
-  const v = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.1.0';
+  const v = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.2.0';
+  const prefix =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/app') ? '../' : './';
   const [scriptRes, cssRes] = await Promise.all([
-    fetch(`./snapshot.js?v=${encodeURIComponent(v)}`),
-    fetch(`./app.css?v=${encodeURIComponent(v)}`),
+    fetch(`${prefix}snapshot.js?v=${encodeURIComponent(v)}`),
+    fetch(`${prefix}app.css?v=${encodeURIComponent(v)}`),
   ]);
   if (!scriptRes.ok || !cssRes.ok) {
     throw new Error('Could not load local snapshot viewer assets.');

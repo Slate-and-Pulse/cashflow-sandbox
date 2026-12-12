@@ -5,7 +5,10 @@ import {
   formatMoney,
 } from '../core/currencies';
 import { type LifeEvent } from '../core/schema';
-import { type RunwaySimulation } from '../core/runwayEngine';
+import {
+  formatProjectionMonth,
+  type RunwaySimulation,
+} from '../core/runwayEngine';
 
 export interface RunwayChartProps {
   simulation: RunwaySimulation;
@@ -31,8 +34,8 @@ export function RunwayChart({
   const gradId = useId();
   const [hoverMonth, setHoverMonth] = useState<number | null>(null);
 
-  const padLeft = 68;
-  const padRight = 22;
+  const padLeft = 70;
+  const padRight = 24;
   const padTop = 26;
   const padBottom = 38;
   const plotW = width - padLeft - padRight;
@@ -108,8 +111,8 @@ export function RunwayChart({
     };
   });
 
-  // X-axis ticks (every 6 or 12 months depending on horizon)
-  const stepMo = horizon <= 36 ? 6 : horizon <= 72 ? 12 : 24;
+  // X-axis ticks (calendar month labels for instant human grounding)
+  const stepMo = horizon <= 24 ? 6 : horizon <= 48 ? 12 : horizon <= 72 ? 12 : 24;
   const xTicks: number[] = [];
   for (let m = 0; m <= horizon; m += stepMo) xTicks.push(m);
   if (xTicks[xTicks.length - 1] !== horizon) xTicks.push(horizon);
@@ -118,14 +121,23 @@ export function RunwayChart({
     (e) => e.enabled && e.startMonth >= 1 && e.startMonth <= horizon
   );
 
-  const handlePointerMove = (e: PointerEvent) => {
-    const svg = e.currentTarget as SVGSVGElement;
+  const updateFromClientX = (svg: SVGSVGElement, clientX: number) => {
     const rect = svg.getBoundingClientRect();
     if (rect.width <= 0) return;
-    const relX = ((e.clientX - rect.left) / rect.width) * width;
+    const relX = ((clientX - rect.left) / rect.width) * width;
     const rawM = Math.round(((relX - padLeft) / plotW) * horizon);
     const clamped = Math.max(0, Math.min(horizon, rawM));
     setHoverMonth(clamped);
+  };
+
+  const handlePointerMove = (e: PointerEvent) => {
+    // On touch devices, inspect on tap/pointerdown rather than fighting vertical page scroll
+    if (e.pointerType === 'touch') return;
+    updateFromClientX(e.currentTarget as SVGSVGElement, e.clientX);
+  };
+
+  const handlePointerDown = (e: PointerEvent) => {
+    updateFromClientX(e.currentTarget as SVGSVGElement, e.clientX);
   };
 
   const activePt =
@@ -139,12 +151,46 @@ export function RunwayChart({
 
   const formatBalance = (cents: number): string => {
     if (redacted) return `${(cents / burnDivisor).toFixed(1)} mo burn`;
-    return formatMoney(cents, currency, locale);
+    return formatMoney(cents, currency, locale, { showDecimals: false });
   };
 
   const ariaLabel = redacted
     ? `Multi-year cash runway chart over ${horizon} months in months-of-burn mode.`
-    : `Multi-year cash runway chart over ${horizon} months. Starting cash ${formatMoney(simulation.startingCashCents, currency, locale)}, projected ending cash ${formatMoney(simulation.active.endBalanceCents, currency, locale)}.`;
+    : `Multi-year cash runway chart over ${horizon} months. Starting cash ${formatBalance(simulation.startingCashCents)}, projected ending cash ${formatBalance(simulation.active.endBalanceCents)}.`;
+
+  const safetyBadge = (() => {
+    if (simulation.active.zeroCashMonth !== null) {
+      const m = simulation.active.zeroCashMonth;
+      return {
+        tone: 'danger',
+        text: `Cash hits 0 in ${formatProjectionMonth(m, { shortYear: true })} (M${m})`,
+      };
+    }
+    if (simulation.active.emergencyDropMonth !== null) {
+      const m = simulation.active.emergencyDropMonth;
+      return {
+        tone: 'warn',
+        text: `Dips below target in ${formatProjectionMonth(m, { shortYear: true })} (M${m})`,
+      };
+    }
+    if (simulation.active.startedBelowEmergency) {
+      if (simulation.active.emergencyRecoveryMonth !== null) {
+        const m = simulation.active.emergencyRecoveryMonth;
+        return {
+          tone: 'surplus',
+          text: `Reaches safety target in ${formatProjectionMonth(m, { shortYear: true })} (M${m})`,
+        };
+      }
+      return {
+        tone: 'warn',
+        text: 'Below safety target through timeline',
+      };
+    }
+    return {
+      tone: 'surplus',
+      text: 'Stays above safety target',
+    };
+  })();
 
   return (
     <div class="cf-runway-wrap" data-testid="runway-chart">
@@ -155,7 +201,7 @@ export function RunwayChart({
         </span>
         <span class="cf-legend-item">
           <span class="cf-legend-swatch cf-legend-swatch--baseline" />
-          Baseline
+          Current Plan
         </span>
         {simulation.comparisons.map((c, idx) => (
           <span key={c.scenarioId} class="cf-legend-item">
@@ -169,7 +215,7 @@ export function RunwayChart({
         {simulation.emergencyTargetCents > 0 && (
           <span class="cf-legend-item">
             <span class="cf-legend-swatch cf-legend-swatch--emergency" />
-            Emergency Floor
+            Safety Target
           </span>
         )}
       </div>
@@ -181,6 +227,7 @@ export function RunwayChart({
         aria-label={ariaLabel}
         preserveAspectRatio="xMidYMid meet"
         onPointerMove={handlePointerMove}
+        onPointerDown={handlePointerDown}
         onPointerLeave={() => setHoverMonth(null)}
       >
         <defs>
@@ -243,12 +290,12 @@ export function RunwayChart({
               text-anchor="end"
               class="cf-svg-emergency-label"
             >
-              Emergency Target
+              Safety Target
             </text>
           </g>
         )}
 
-        {/* X axis ticks */}
+        {/* X axis ticks with calendar month/year */}
         {xTicks.map((m) => (
           <text
             key={m}
@@ -257,7 +304,7 @@ export function RunwayChart({
             text-anchor="middle"
             class="cf-svg-axis cf-num"
           >
-            {m === 0 ? 'Now' : m % 12 === 0 ? `Yr ${m / 12}` : `M${m}`}
+            {formatProjectionMonth(m, { shortYear: true })}
           </text>
         ))}
 
@@ -331,7 +378,7 @@ export function RunwayChart({
           );
         })}
 
-        {/* Hover scrub crosshair */}
+        {/* Hover / Tap scrub crosshair */}
         {hoverMonth !== null && activePt && (
           <g pointer-events="none">
             <line
@@ -359,28 +406,27 @@ export function RunwayChart({
         {activePt && basePt && (
           <div class="cf-runway-readout__main">
             <strong>
-              {hoverMonth !== null ? `Month ${activePt.month}` : `End (Month ${activePt.month})`}:
+              {hoverMonth !== null
+                ? `${formatProjectionMonth(activePt.month)} (M${activePt.month}):`
+                : `${formatProjectionMonth(activePt.month)} (End):`}
             </strong>
             <span class="cf-num cf-text-accent">{formatBalance(activePt.balanceCents)}</span>
-            <span class="cf-chart-readout__sep">vs Baseline</span>
+            <span class="cf-chart-readout__sep">vs Current Plan</span>
             <span class="cf-num">{formatBalance(basePt.balanceCents)}</span>
           </div>
         )}
         <div class="cf-runway-readout__badges">
           <span class="cf-pill cf-num">
-            Low: {formatBalance(simulation.active.minBalanceCents)} (M{simulation.active.minBalanceMonth})
+            Low: {formatBalance(simulation.active.minBalanceCents)} ({formatProjectionMonth(simulation.active.minBalanceMonth, { shortYear: true })})
           </span>
-          {simulation.active.zeroCashMonth !== null ? (
-            <span class="cf-pill cf-pill--danger cf-num">
-              Cash hits 0 at M{simulation.active.zeroCashMonth}
+          {!redacted && simulation.active.totalLockedSavingsCents > 0 && (
+            <span class="cf-pill cf-num">
+              +{formatBalance(simulation.active.totalLockedSavingsCents)} locked savings
             </span>
-          ) : simulation.active.emergencyBreachMonth !== null ? (
-            <span class="cf-pill cf-pill--warn cf-num">
-              Below emergency target at M{simulation.active.emergencyBreachMonth}
-            </span>
-          ) : (
-            <span class="cf-pill cf-pill--surplus">Stays above emergency floor</span>
           )}
+          <span class={`cf-pill cf-pill--${safetyBadge.tone} cf-num`}>
+            {safetyBadge.text}
+          </span>
         </div>
       </div>
     </div>

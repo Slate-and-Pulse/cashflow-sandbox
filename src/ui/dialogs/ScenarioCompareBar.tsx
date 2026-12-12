@@ -124,11 +124,6 @@ export function ScenarioCompareBar({
           }}
         >
           + Compare Scenario
-          {!isPro && (
-            <span class="cf-cap-pill cf-num">
-              {scenarios.length}/{FREE_MAX_SCENARIOS}
-            </span>
-          )}
         </button>
       </div>
     </div>

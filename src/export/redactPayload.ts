@@ -29,6 +29,8 @@ export interface RedactedLifeEvent {
   enabled: boolean;
   startMonth: number;
   durationMonths: number;
+  ongoing?: boolean;
+  pauseLockedSavings?: boolean;
   monthlyIncomeDeltaBps: number;
   monthlySpendDeltaBps: number;
   oneTimeDeltaBps: number;
@@ -42,6 +44,7 @@ export interface RedactedScenario {
   spendDeltaPct: number;
   housingDeltaBps: number;
   annualInflationPct: number;
+  annualCashYieldPct?: number;
   events: RedactedLifeEvent[];
 }
 
@@ -101,12 +104,15 @@ export function redactDocumentForSnapshot(doc: CashflowDocument): RedactedSnapsh
     spendDeltaPct: s.spendDeltaPct,
     housingDeltaBps: toBps(s.housingDeltaCents),
     annualInflationPct: s.annualInflationPct,
+    ...(s.annualCashYieldPct ? { annualCashYieldPct: s.annualCashYieldPct } : {}),
     events: s.events.map((ev) => ({
       id: ev.id,
       label: ev.label,
       enabled: ev.enabled,
       startMonth: ev.startMonth,
       durationMonths: ev.durationMonths,
+      ...(ev.ongoing ? { ongoing: true } : {}),
+      ...(ev.pauseLockedSavings ? { pauseLockedSavings: true } : {}),
       monthlyIncomeDeltaBps: toBps(ev.monthlyIncomeDeltaCents),
       monthlySpendDeltaBps: toBps(ev.monthlySpendDeltaCents),
       oneTimeDeltaBps: toBps(ev.oneTimeDeltaCents),
@@ -142,6 +148,7 @@ export function hydrateRedactedToVirtualDoc(
     spendDeltaPct: s.spendDeltaPct,
     housingDeltaCents: s.housingDeltaBps,
     annualInflationPct: s.annualInflationPct,
+    ...(s.annualCashYieldPct ? { annualCashYieldPct: s.annualCashYieldPct } : {}),
     lumpSumBills: false,
     events: s.events.map(
       (ev): LifeEvent => ({
@@ -150,6 +157,8 @@ export function hydrateRedactedToVirtualDoc(
         enabled: ev.enabled,
         startMonth: ev.startMonth,
         durationMonths: ev.durationMonths,
+        ...(ev.ongoing ? { ongoing: true } : {}),
+        ...(ev.pauseLockedSavings ? { pauseLockedSavings: true } : {}),
         monthlyIncomeDeltaCents: ev.monthlyIncomeDeltaBps,
         monthlySpendDeltaCents: ev.monthlySpendDeltaBps,
         oneTimeDeltaCents: ev.oneTimeDeltaBps,

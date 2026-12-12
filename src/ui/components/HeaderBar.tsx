@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { type CurrencyCode } from '../../core/currencies';
 import { type CashflowDocument, type PresetId } from '../../core/schema';
 import { type ThemeId } from '../../core/themes';
@@ -14,8 +15,10 @@ export interface HeaderBarProps {
   documents: readonly CashflowDocument[];
   activeDocId: string;
   showInstallAction: boolean;
+  assetPrefix?: string;
   onUndo: () => void;
   onRedo: () => void;
+  onRenameDoc: (name: string) => void;
   onToggleNumbers: () => void;
   onOpenCsv: () => void;
   onOpenVault: () => void;
@@ -41,8 +44,10 @@ export function HeaderBar({
   documents,
   activeDocId,
   showInstallAction,
+  assetPrefix = '../',
   onUndo,
   onRedo,
+  onRenameDoc,
   onToggleNumbers,
   onOpenCsv,
   onOpenVault,
@@ -57,21 +62,68 @@ export function HeaderBar({
   onLoadPreset,
 }: HeaderBarProps) {
   const popoverId = 'cf-settings-popover';
+  const [renaming, setRenaming] = useState(false);
+  const [draftName, setDraftName] = useState(docName);
+
+  const startRename = () => {
+    setDraftName(docName);
+    setRenaming(true);
+  };
+
+  const commitRename = () => {
+    const trimmed = draftName.trim();
+    if (trimmed && trimmed !== docName) {
+      onRenameDoc(trimmed);
+    }
+    setRenaming(false);
+  };
 
   return (
     <header class="cf-header" data-testid="app-header">
       <div class="cf-header__brand">
-        <img
-          src="./favicon-32.png"
-          alt=""
-          width="24"
-          height="24"
-          class="cf-header__logo"
-        />
-        <span class="cf-header__title">Cashflow Sandbox</span>
-        <span class="cf-header__doc-pill" title={docName}>
-          {docName}
-        </span>
+        <a href={assetPrefix} class="cf-header__brand-link" title="Cashflow Sandbox overview">
+          <img
+            src={`${assetPrefix}favicon-32.png`}
+            alt=""
+            width="24"
+            height="24"
+            class="cf-header__logo"
+          />
+          <span class="cf-header__title">Cashflow Sandbox</span>
+        </a>
+
+        {renaming ? (
+          <input
+            type="text"
+            class="cf-input cf-input--header-rename"
+            aria-label="Rename workspace"
+            data-testid="workspace-rename-input"
+            value={draftName}
+            autoFocus
+            onBlur={commitRename}
+            onKeyDown={(e) => {
+              if (e.isComposing || e.keyCode === 229) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitRename();
+              } else if (e.key === 'Escape') {
+                setRenaming(false);
+              }
+            }}
+            onInput={(e) => setDraftName((e.currentTarget as HTMLInputElement).value)}
+          />
+        ) : (
+          <button
+            type="button"
+            class="cf-header__doc-pill"
+            title={`Rename "${docName}"`}
+            data-testid="workspace-name-pill"
+            onClick={startRename}
+          >
+            <span>{docName}</span>
+            <span class="cf-header__doc-edit" aria-hidden="true">✎</span>
+          </button>
+        )}
       </div>
 
       <div class="cf-header__actions">
@@ -111,6 +163,7 @@ export function HeaderBar({
           class={`cf-btn cf-btn--secondary cf-btn--sm cf-desktop-only${numbersOpen ? ' cf-btn--active' : ''}`}
           data-testid="toggle-numbers-btn"
           aria-pressed={numbersOpen}
+          aria-expanded={numbersOpen}
           onClick={onToggleNumbers}
         >
           Numbers
@@ -134,6 +187,18 @@ export function HeaderBar({
           Backup
         </button>
 
+        {showInstallAction && (
+          <button
+            type="button"
+            class="cf-btn cf-btn--ghost cf-btn--sm cf-wide-only cf-install-chrome"
+            data-testid="header-install-btn"
+            title="Install offline app straight from your browser"
+            onClick={onOpenInstall}
+          >
+            Install
+          </button>
+        )}
+
         <button
           type="button"
           class="cf-btn cf-btn--primary cf-btn--sm"
@@ -151,11 +216,10 @@ export function HeaderBar({
           type="button"
           class={`cf-btn cf-btn--sm ${isPro ? 'cf-btn--pro-active' : 'cf-btn--ghost'}`}
           data-testid="open-pro-btn"
-          aria-label={isPro ? 'Pro license active' : 'Unlock Pro'}
+          aria-label={isPro ? 'Pro license active' : 'Cashflow Sandbox Pro'}
           onClick={onOpenPro}
         >
-          <span class="cf-btn__label-md">{isPro ? 'Pro' : 'Unlock Pro'}</span>
-          <span class="cf-btn__icon-sm">Pro</span>
+          <span>Pro</span>
         </button>
 
         <button
@@ -174,11 +238,14 @@ export function HeaderBar({
 
         <SettingsPopover
           popoverId={popoverId}
+          docName={docName}
           theme={theme}
           currency={currency}
           documents={documents}
           activeDocId={activeDocId}
           showInstallAction={showInstallAction}
+          assetPrefix={assetPrefix}
+          onRenameDoc={onRenameDoc}
           onSelectTheme={onSelectTheme}
           onSelectCurrency={onSelectCurrency}
           onSelectDoc={onSelectDoc}

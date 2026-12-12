@@ -1,8 +1,9 @@
 {
+  "id": "/",
   "name": "Cashflow Sandbox",
   "short_name": "Cashflow",
-  "description": "100% offline personal cashflow Sankey visualizer and what-if runway planner by Slate & Pulse.",
-  "start_url": "./",
+  "description": "100% offline personal cashflow visualizer and what-if runway planner by Slate & Pulse.",
+  "start_url": "./app/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0f172a",

@@ -4,6 +4,7 @@ import {
   CURRENCIES,
   formatMoney,
 } from '../../core/currencies';
+import { formatProjectionMonth } from '../../core/runwayEngine';
 import {
   FREE_MAX_HORIZON_MONTHS,
   FREE_MAX_LIFE_EVENTS,
@@ -14,6 +15,7 @@ import {
 
 export interface SandboxSlidersProps {
   scenario: Scenario;
+  housingBucketLabel: string;
   currency: CurrencyCode;
   locale: string;
   isPro: boolean;
@@ -38,6 +40,7 @@ function sliderStyle(val: number, min: number, max: number): JSX.CSSProperties {
 
 export function SandboxSliders({
   scenario,
+  housingBucketLabel,
   currency,
   locale,
   isPro,
@@ -52,16 +55,17 @@ export function SandboxSliders({
   onOpenLimit,
 }: SandboxSlidersProps) {
   const meta = CURRENCIES[currency];
-  // Step & range for housing delta slider scaled reasonably to currency
-  const housingStep = currency === 'JPY' ? 5000 : currency === 'PLN' ? 10000 : 5000; // $50 / 100 PLN / 5000 JPY
+  const housingStep = currency === 'JPY' ? 5000 : currency === 'PLN' ? 10000 : 5000;
   const housingMin = -housingStep * 20;
   const housingMax = housingStep * 30;
+  const cashYieldPct = scenario.annualCashYieldPct ?? 0;
 
   const hasSlidersMoved =
     scenario.incomeDeltaPct !== 0 ||
     scenario.spendDeltaPct !== 0 ||
     scenario.housingDeltaCents !== 0 ||
-    scenario.annualInflationPct !== 3;
+    scenario.annualInflationPct !== 3 ||
+    cashYieldPct !== 0;
 
   const eventCount = scenario.events.length;
   const atFreeEventCap = !isPro && eventCount >= FREE_MAX_LIFE_EVENTS;
@@ -79,7 +83,7 @@ export function SandboxSliders({
       <div class="cf-card__header">
         <div>
           <h2 class="cf-card__title">What-If Controls</h2>
-          <p class="cf-card__sub">Drag sliders for live 60fps Sankey &amp; runway updates</p>
+          <p class="cf-card__sub">Slide any lever to see how your month and savings respond.</p>
         </div>
         {hasSlidersMoved && (
           <button
@@ -151,7 +155,7 @@ export function SandboxSliders({
         {/* Housing Delta */}
         <div class="cf-slider-row">
           <div class="cf-slider-row__head">
-            <label for="slider-housing">Housing / Rent Delta</label>
+            <label for="slider-housing">Housing / Rent Change</label>
             <output for="slider-housing" class="cf-slider-val cf-num" data-testid="val-housing-delta">
               {formatMoney(scenario.housingDeltaCents, currency, locale, { showSign: true })}/mo
             </output>
@@ -175,45 +179,17 @@ export function SandboxSliders({
               })
             }
           />
-        </div>
-
-        {/* Annual Inflation */}
-        <div class="cf-slider-row">
-          <div class="cf-slider-row__head">
-            <label for="slider-inflation">Annual Expense Inflation</label>
-            <output for="slider-inflation" class="cf-slider-val cf-num" data-testid="val-inflation">
-              {scenario.annualInflationPct}% / yr
-            </output>
-          </div>
-          <input
-            id="slider-inflation"
-            data-testid="slider-inflation"
-            type="range"
-            min={0}
-            max={12}
-            step={1}
-            value={scenario.annualInflationPct}
-            aria-valuetext={`${scenario.annualInflationPct}% annual inflation`}
-            style={sliderStyle(scenario.annualInflationPct, 0, 12)}
-            onPointerDown={onBeginBatch}
-            onPointerUp={onCommitBatch}
-            onBlur={onCommitBatch}
-            onInput={(e) =>
-              onPatchScenario({
-                annualInflationPct: Number((e.currentTarget as HTMLInputElement).value),
-              })
-            }
-          />
+          <span class="cf-slider-hint" data-testid="housing-target-hint">
+            Adjusts: {housingBucketLabel}
+          </span>
         </div>
 
         {/* Horizon */}
         <div class="cf-slider-row">
           <div class="cf-slider-row__head">
-            <label for="slider-horizon">
-              Runway Horizon {!isPro && <span class="cf-cap-pill">Free: 3 yr</span>}
-            </label>
+            <label for="slider-horizon">Timeline Length</label>
             <output for="slider-horizon" class="cf-slider-val cf-num" data-testid="val-horizon">
-              {scenario.horizonMonths} mo ({(scenario.horizonMonths / 12).toFixed(1)} yr)
+              {(scenario.horizonMonths / 12).toFixed(1)} yr ({scenario.horizonMonths} mo)
             </output>
           </div>
           <input
@@ -224,7 +200,7 @@ export function SandboxSliders({
             max={isPro ? PRO_MAX_HORIZON_MONTHS : 60}
             step={6}
             value={scenario.horizonMonths}
-            aria-valuetext={`${scenario.horizonMonths} months horizon`}
+            aria-valuetext={`${scenario.horizonMonths} months timeline`}
             style={sliderStyle(
               scenario.horizonMonths,
               12,
@@ -240,26 +216,91 @@ export function SandboxSliders({
         </div>
       </div>
 
-      {/* Pro Lump-Sum Bills Toggle */}
-      <label class="cf-toggle-row" data-testid="lump-sum-toggle">
-        <input
-          type="checkbox"
-          checked={scenario.lumpSumBills}
-          onChange={(e) => {
-            const want = (e.currentTarget as HTMLInputElement).checked;
-            if (!isPro && want) {
-              (e.currentTarget as HTMLInputElement).checked = false;
-              onOpenLimit('lump-sum');
-              return;
-            }
-            onPatchScenario({ lumpSumBills: want }, true);
-          }}
-        />
-        <span>
-          Simulate lump-sum bill hits
-          {!isPro && <span class="cf-cap-pill">Pro</span>}
-        </span>
-      </label>
+      {/* Collapsible Forecast Assumptions (Inflation, Cash Yield, Lump-Sum Bills) */}
+      <details class="cf-assumptions">
+        <summary class="cf-assumptions__summary">
+          <span>Forecast Assumptions</span>
+          <span class="cf-num cf-assumptions__meta">
+            {scenario.annualInflationPct}% inflation
+            {cashYieldPct > 0 ? ` · ${cashYieldPct}% yield` : ''}
+          </span>
+        </summary>
+
+        <div class="cf-assumptions__body">
+          <div class="cf-slider-row">
+            <div class="cf-slider-row__head">
+              <label for="slider-inflation">Annual Expense Inflation</label>
+              <output for="slider-inflation" class="cf-slider-val cf-num" data-testid="val-inflation">
+                {scenario.annualInflationPct}% / yr
+              </output>
+            </div>
+            <input
+              id="slider-inflation"
+              data-testid="slider-inflation"
+              type="range"
+              min={0}
+              max={12}
+              step={1}
+              value={scenario.annualInflationPct}
+              aria-valuetext={`${scenario.annualInflationPct}% annual inflation`}
+              style={sliderStyle(scenario.annualInflationPct, 0, 12)}
+              onPointerDown={onBeginBatch}
+              onPointerUp={onCommitBatch}
+              onBlur={onCommitBatch}
+              onInput={(e) =>
+                onPatchScenario({
+                  annualInflationPct: Number((e.currentTarget as HTMLInputElement).value),
+                })
+              }
+            />
+          </div>
+
+          <div class="cf-slider-row">
+            <div class="cf-slider-row__head">
+              <label for="slider-yield">Cash Savings Yield (APY)</label>
+              <output for="slider-yield" class="cf-slider-val cf-num" data-testid="val-yield">
+                {cashYieldPct.toFixed(1)}% / yr
+              </output>
+            </div>
+            <input
+              id="slider-yield"
+              data-testid="slider-yield"
+              type="range"
+              min={0}
+              max={10}
+              step={0.5}
+              value={cashYieldPct}
+              aria-valuetext={`${cashYieldPct}% annual cash yield`}
+              style={sliderStyle(cashYieldPct, 0, 10)}
+              onPointerDown={onBeginBatch}
+              onPointerUp={onCommitBatch}
+              onBlur={onCommitBatch}
+              onInput={(e) =>
+                onPatchScenario({
+                  annualCashYieldPct: Number((e.currentTarget as HTMLInputElement).value),
+                })
+              }
+            />
+          </div>
+
+          <label class="cf-toggle-row" data-testid="lump-sum-toggle">
+            <input
+              type="checkbox"
+              checked={scenario.lumpSumBills}
+              onChange={(e) => {
+                const want = (e.currentTarget as HTMLInputElement).checked;
+                if (!isPro && want) {
+                  (e.currentTarget as HTMLInputElement).checked = false;
+                  onOpenLimit('lump-sum');
+                  return;
+                }
+                onPatchScenario({ lumpSumBills: want }, true);
+              }}
+            />
+            <span>Simulate lump-sum yearly &amp; quarterly bills</span>
+          </label>
+        </div>
+      </details>
 
       {/* Life Events Section */}
       <div class="cf-events-section">
@@ -278,17 +319,12 @@ export function SandboxSliders({
             }}
           >
             + Add Event
-            {!isPro && (
-              <span class="cf-cap-pill cf-num">
-                {eventCount}/{FREE_MAX_LIFE_EVENTS}
-              </span>
-            )}
           </button>
         </div>
 
         {scenario.events.length === 0 ? (
           <p class="cf-muted-note">
-            Model a sabbatical, car down payment, parental leave, or loan payoff on the timeline.
+            Test a career break, car purchase, parental leave, or paid-off loan on your timeline.
           </p>
         ) : (
           <ul class="cf-event-list">
@@ -301,7 +337,7 @@ export function SandboxSliders({
               }
               if (evt.monthlyIncomeDeltaCents !== 0) {
                 parts.push(
-                  `Inc ${formatMoney(evt.monthlyIncomeDeltaCents, currency, locale, { showSign: true })}/mo`
+                  `Income ${formatMoney(evt.monthlyIncomeDeltaCents, currency, locale, { showSign: true })}/mo`
                 );
               }
               if (evt.monthlySpendDeltaCents !== 0) {
@@ -309,6 +345,12 @@ export function SandboxSliders({
                   `Spend ${formatMoney(evt.monthlySpendDeltaCents, currency, locale, { showSign: true })}/mo`
                 );
               }
+              const when = evt.ongoing
+                ? `From ${formatProjectionMonth(evt.startMonth, { shortYear: true })}`
+                : evt.durationMonths > 1
+                  ? `${formatProjectionMonth(evt.startMonth, { shortYear: true })} - ${formatProjectionMonth(evt.startMonth + evt.durationMonths - 1, { shortYear: true })}`
+                  : formatProjectionMonth(evt.startMonth, { shortYear: true });
+
               return (
                 <li
                   key={evt.id}
@@ -325,8 +367,7 @@ export function SandboxSliders({
                     <span class="cf-event-chip__info">
                       <strong>{evt.label}</strong>
                       <small class="cf-num">
-                        M{evt.startMonth}
-                        {evt.durationMonths > 1 ? `-M${evt.startMonth + evt.durationMonths - 1}` : ''}
+                        {when}
                         {parts.length > 0 ? ` · ${parts.join(', ')}` : ''}
                       </small>
                     </span>
@@ -356,9 +397,8 @@ export function SandboxSliders({
         )}
       </div>
 
-      {/* Subtle currency note */}
       <p class="cf-micro-note">
-        Amounts in {meta.code} ({meta.symbol}). Zero data leaves your browser.
+        Amounts in {meta.code} ({meta.symbol}). Stays strictly on this device.
       </p>
     </section>
   );

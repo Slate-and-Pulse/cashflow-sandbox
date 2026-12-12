@@ -27,8 +27,11 @@ function configureServiceWorker(): void {
     return;
   }
 
+  const swPrefix = window.location.pathname.startsWith('/app') ? '../' : './';
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+    void navigator.serviceWorker
+      .register(`${swPrefix}sw.js`, { scope: swPrefix })
+      .catch(() => undefined);
   });
 }
 
