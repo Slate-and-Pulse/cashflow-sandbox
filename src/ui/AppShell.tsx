@@ -31,6 +31,7 @@ import {
   saveThemePreference,
   saveWorkspaceDocument,
   setSampleBannerDismissed,
+  writeWorkspaceDocumentSync,
 } from '../core/storage';
 import { applyThemeToDocument, type ThemeId } from '../core/themes';
 import { HeaderBar } from './components/HeaderBar';
@@ -158,6 +159,11 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
       } else if (mode === 'debounced') {
         undoRef.current.recordDebounced(prev, () => setHistoryTick((n) => n + 1));
       }
+      // Persist synchronously to localStorage before paint so immediate reloads never lose state
+      const nextDocs = writeWorkspaceDocumentSync(next, docsRef.current);
+      docsRef.current = nextDocs;
+      docRef.current = next;
+      setDocuments(nextDocs);
       setDoc(next);
       setHistoryTick((n) => n + 1);
     },
@@ -167,14 +173,24 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   const handleUndo = useCallback(() => {
     const prev = undoRef.current.undo(docRef.current);
     if (!prev) return;
-    setDoc({ ...prev, updatedAt: Date.now() });
+    const next = { ...prev, updatedAt: Date.now() };
+    const nextDocs = writeWorkspaceDocumentSync(next, docsRef.current);
+    docsRef.current = nextDocs;
+    docRef.current = next;
+    setDocuments(nextDocs);
+    setDoc(next);
     setHistoryTick((n) => n + 1);
   }, []);
 
   const handleRedo = useCallback(() => {
-    const next = undoRef.current.redo(docRef.current);
-    if (!next) return;
-    setDoc({ ...next, updatedAt: Date.now() });
+    const nextRaw = undoRef.current.redo(docRef.current);
+    if (!nextRaw) return;
+    const next = { ...nextRaw, updatedAt: Date.now() };
+    const nextDocs = writeWorkspaceDocumentSync(next, docsRef.current);
+    docsRef.current = nextDocs;
+    docRef.current = next;
+    setDocuments(nextDocs);
+    setDoc(next);
     setHistoryTick((n) => n + 1);
   }, []);
 
@@ -247,6 +263,10 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
   const handleLoadPreset = (preset: PresetId) => {
     const fresh = createPresetDocument(preset, doc.currency);
     undoRef.current.recordDiscrete(docRef.current, fresh);
+    const nextDocs = writeWorkspaceDocumentSync(fresh, docsRef.current);
+    docsRef.current = nextDocs;
+    docRef.current = fresh;
+    setDocuments(nextDocs);
     setDoc(fresh);
     setBannerDismissed(false);
     setSampleBannerDismissed(false);
@@ -349,7 +369,12 @@ export function AppShell({ initialDocuments, initialActiveDoc }: AppShellProps) 
 
   const handleImportDocument = (imported: CashflowDocument) => {
     undoRef.current.recordDiscrete(docRef.current, imported);
-    setDoc({ ...imported, updatedAt: Date.now() });
+    const next = { ...imported, updatedAt: Date.now() };
+    const nextDocs = writeWorkspaceDocumentSync(next, docsRef.current);
+    docsRef.current = nextDocs;
+    docRef.current = next;
+    setDocuments(nextDocs);
+    setDoc(next);
     setHistoryTick((n) => n + 1);
     showToast(`Restored "${imported.name}"`);
   };

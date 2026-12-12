@@ -201,14 +201,13 @@ export async function loadWorkspaceState(
 }
 
 /**
- * Dual-write: synchronous localStorage write first (prevents reload race),
- * then asynchronous IndexedDB write.
+ * Synchronous localStorage write so rapid reloads or tab closes never race async effects.
  */
-export async function saveWorkspaceDocument(
+export function writeWorkspaceDocumentSync(
   doc: CashflowDocument,
   allDocs: readonly CashflowDocument[],
   storage: StorageBackend | null = getLocalStorage()
-): Promise<CashflowDocument[]> {
+): CashflowDocument[] {
   const clean = validateAndFix(doc, doc.currency);
   const next = allDocs.filter((d) => d.id !== clean.id);
   next.unshift(clean);
@@ -219,7 +218,20 @@ export async function saveWorkspaceDocument(
   } catch {
     // ignore
   }
+  return next;
+}
 
+/**
+ * Dual-write: synchronous localStorage write first (prevents reload race),
+ * then asynchronous IndexedDB write.
+ */
+export async function saveWorkspaceDocument(
+  doc: CashflowDocument,
+  allDocs: readonly CashflowDocument[],
+  storage: StorageBackend | null = getLocalStorage()
+): Promise<CashflowDocument[]> {
+  const next = writeWorkspaceDocumentSync(doc, allDocs, storage);
+  const clean = next[0]!;
   await idbPut(clean);
   return next;
 }

@@ -1,8 +1,8 @@
 name: Deploy GitHub Pages
 
+# Trigger manually until GitHub Pages (GitHub Actions source) & domain are enabled in repo Settings.
+# Once enabled, add `push: { branches: [main] }` back below.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
